@@ -62,6 +62,7 @@ class HealthConnectSyncWorker @AssistedInject constructor(
 
             if (status != HealthConnectClient.SDK_AVAILABLE) {
                 Log.w(TAG, "Health Connect no disponible en este dispositivo (status=$status)")
+                com.lifedashboard.core.health.SyncStatus.recordProblem(context, com.lifedashboard.core.health.SyncStatus.Problem.NO_DISPONIBLE)
                 return@withContext Result.failure()
             }
 
@@ -70,12 +71,15 @@ class HealthConnectSyncWorker @AssistedInject constructor(
             syncRecentDays(client)
             workoutDao.deduplicateSessions()
             updateWidget()
+            com.lifedashboard.core.health.SyncStatus.recordSuccess(context)
             Result.success()
         } catch (e: SecurityException) {
             Log.w(TAG, "Permiso Health Connect revocado", e)
+            com.lifedashboard.core.health.SyncStatus.recordProblem(context, com.lifedashboard.core.health.SyncStatus.Problem.PERMISO)
             Result.failure()
         } catch (e: Throwable) {
             Log.e(TAG, "Error sincronizando Health Connect", e)
+            com.lifedashboard.core.health.SyncStatus.recordProblem(context, com.lifedashboard.core.health.SyncStatus.Problem.ERROR)
             Result.failure()
         }
     }

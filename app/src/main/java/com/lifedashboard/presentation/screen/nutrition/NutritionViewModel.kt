@@ -24,190 +24,24 @@ import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 
-enum class MealSectionType(val key: String, val title: String, val iconEmoji: String) {
-    DESAYUNO("DESAYUNO", "Desayuno", "☀️"),
-    COMIDA("COMIDA", "Comida", "🍲"),
-    MERIENDA("MERIENDA", "Merienda", "☕"),
-    CENA("CENA", "Cena", "🌙"),
-    SNACK("SNACK", "Snacks / Otros", "🍎");
-
-    companion object {
-        fun labelFor(key: String): String = entries.firstOrNull { it.key == key }?.title ?: "Comida"
-    }
-}
-
-data class CalculatedIntake(
-    val calories: Float,
-    val protein: Float,
-    val carbs: Float,
-    val fat: Float,
-    val bmr: Float = 0f,
-    val tdee: Float = 0f
-)
-
-/** Aviso que se puede deshacer; `id` distingue avisos con el mismo texto. */
-data class UndoInfo(val message: String, val id: Long = System.nanoTime())
-
-/** Resumen de un día para la vista semanal de Comida. */
-data class NutritionDay(val date: LocalDate, val kcal: Float, val protein: Float)
-
-/** Un alimento en la cesta: qué es y cuántos gramos. */
-data class BasketItem(val food: FoodCatalogItem, val grams: Float) {
-    val kcal: Float get() = food.caloriesPer100g * grams / 100f
-}
-
-data class NutritionUiState(
-    val selectedDate: LocalDate = com.lifedashboard.core.util.Today.date.value,
-    val meals: List<MealEntryEntity> = emptyList(),
-    val targetCalories: Float = 2200f,
-    val targetProtein: Float = 140f,
-    val targetCarbs: Float = 250f,
-    val targetFat: Float = 70f,
-    val activeBurnedCalories: Float = 0f,
-
-    // Perfil y cálculo de ingesta
-    val userWeightKg: Float = 75f,
-    val userHeightCm: Int = 175,
-    val userGoal: String = "PERDIDA_PESO", // "PERDIDA_PESO", "MANTENIMIENTO", "VOLUMEN"
-    val showCalculatorDialog: Boolean = false,
-
-    // Búsqueda de alimentos y supermercados
-    val searchQuery: String = "",
-    val selectedCategory: FoodSourceCategory = FoodSourceCategory.TODOS,
-    val searchResults: List<FoodCatalogItem> = emptyList(),
-    val isSearching: Boolean = false,
-
-    // Análisis de foto con IA
-    val stagedBitmap: Bitmap? = null,
-    val stagedDescription: String = "",
-    val activeMealType: String = "COMIDA",
-    val isAiAnalyzing: Boolean = false,
-    val aiResultItems: List<DetectedFoodItem>? = null,
-    val aiErrorMessage: String? = null,
-    val aiExplanation: String? = null,
-
-    // Registro de comida por texto con IA (sin foto)
-    val showTextAiDialog: Boolean = false,
-    val textAiInput: String = "",
-    val isTextAiAnalyzing: Boolean = false,
-    val textAiResultItems: List<DetectedFoodItem>? = null,
-    val textAiErrorMessage: String? = null,
-    val textAiExplanation: String? = null,
-    val textAiMealType: String = "COMIDA",
-
-    // Coach Nutricional IA
-    val nutritionAdvice: String? = null,
-    val isAdviceLoading: Boolean = false,
-
-    // Escáner de Códigos de Barras y QR
-    val scannedFoodItem: FoodCatalogItem? = null,
-    val scannedBarcode: String? = null,
-    val isScanningBarcode: Boolean = false,
-    val scannedUnknownBarcode: String? = null,
-
-    // Estado de Clave Gemini y Prueba de Conexión
-    val hasGeminiApiKey: Boolean = false,
-    val geminiApiKey: String = "",
-    val geminiModel: String = "gemini-3.8-flash",
-    val isTestingApiKey: Boolean = false,
-    val apiKeyTestMessage: String? = null,
-    val apiKeyTestSuccess: Boolean? = null,
-
-    // Biblioteca: favoritos, recientes y comidas guardadas
-    val favorites: List<FoodCatalogItem> = emptyList(),
-    val favoriteKeys: Set<String> = emptySet(),
-    val recents: List<FoodCatalogItem> = emptyList(),
-    val savedMeals: List<com.lifedashboard.data.local.entity.SavedMealEntity> = emptyList(),
-
-    // Lectura de etiqueta nutricional
-    val isReadingLabel: Boolean = false,
-    val labelValues: com.lifedashboard.domain.food.LabelValues? = null,
-    val labelMealType: String = "COMIDA",
-    val libraryMessage: String? = null,
-
-    // Comida (diseño nuevo)
-    val recentEntries: List<MealEntryEntity> = emptyList(),
-    val waterMl: Int = 0,
-    val waterTargetMl: Int = 2500,
-    val weekDays: List<NutritionDay> = emptyList(),
-    /** Aviso con "Deshacer" tras borrar, duplicar o copiar. */
-    val undo: UndoInfo? = null,
-    // Recetas, alimentos propios, plan y compra
-    val customFoods: List<com.lifedashboard.data.local.entity.CustomFoodEntity> = emptyList(),
-    val recipes: List<com.lifedashboard.data.local.entity.RecipeEntity> = emptyList(),
-    val planWeekStart: LocalDate = com.lifedashboard.core.util.Today.date.value.with(java.time.DayOfWeek.MONDAY),
-    val planItems: List<com.lifedashboard.data.local.entity.PlanItemEntity> = emptyList(),
-    val shopping: List<com.lifedashboard.data.local.entity.ShoppingItemEntity> = emptyList(),
-    // "¿Qué como?"
-    val ideasMealType: String? = null,
-    val mealIdeas: List<com.lifedashboard.domain.food.MealIdea> = emptyList(),
-    val aiIdeas: List<com.lifedashboard.data.remote.food.FoodAiService.AiMealIdea>? = null,
-    val aiIdeasLoading: Boolean = false,
-) {
-    val fiberTarget: Float get() = com.lifedashboard.domain.food.Planning.fiberTarget(targetCalories)
-    val sugarLimit: Float get() = com.lifedashboard.domain.food.Planning.sugarLimit(targetCalories)
-
-    /** Lo planificado para el día elegido, por momento. */
-    fun plannedFor(date: LocalDate): List<com.lifedashboard.data.local.entity.PlanItemEntity> {
-        val ms = date.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        return planItems.filter { it.dateMillis == ms }
-    }
-
-    /** Lo que sueles comer en ese momento del día, por frecuencia (máx. 6). */
-    fun suggestionsFor(mealType: String): List<FoodCatalogItem> = recentEntries
-        .filter { it.mealType == mealType && it.grams > 0f && it.brand != "Manual" }
-        .groupBy { "${it.name.trim().lowercase()}|${it.brand.trim().lowercase()}" }
-        .entries.sortedByDescending { it.value.size }
-        .take(6)
-        .map { (_, list) ->
-            val e = list.first()
-            val f = 100f / e.grams
-            FoodCatalogItem(
-                id = "sug_${e.name}", name = e.name, brand = e.brand,
-                caloriesPer100g = e.calories * f, proteinPer100g = e.protein * f,
-                carbsPer100g = e.carbs * f, fatPer100g = e.fat * f,
-                servingSizeGrams = e.grams, servingDescription = "${e.grams.toInt()} g",
-                imageUrl = e.imageUrl, fiberPer100g = e.fiber * f, sugarPer100g = e.sugar * f, saltPer100g = e.salt * f
-            )
-        }
-
-    val totalFiber: Float get() = meals.sumOf { it.fiber.toDouble() }.toFloat()
-    val totalSugar: Float get() = meals.sumOf { it.sugar.toDouble() }.toFloat()
-    val totalSalt: Float get() = meals.sumOf { it.salt.toDouble() }.toFloat()
-
-    val totalCalories: Float get() = meals.sumOf { it.calories.toDouble() }.toFloat()
-    val totalProtein: Float get() = meals.sumOf { it.protein.toDouble() }.toFloat()
-    val totalCarbs: Float get() = meals.sumOf { it.carbs.toDouble() }.toFloat()
-    val totalFat: Float get() = meals.sumOf { it.fat.toDouble() }.toFloat()
-
-    val caloriesProgress: Float get() = if (targetCalories > 0) (totalCalories / targetCalories).coerceIn(0f, 1f) else 0f
-    val proteinProgress: Float get() = if (targetProtein > 0) (totalProtein / targetProtein).coerceIn(0f, 1f) else 0f
-    val carbsProgress: Float get() = if (targetCarbs > 0) (totalCarbs / targetCarbs).coerceIn(0f, 1f) else 0f
-    val fatProgress: Float get() = if (targetFat > 0) (totalFat / targetFat).coerceIn(0f, 1f) else 0f
-
-    val remainingCalories: Float get() = targetCalories - totalCalories
-
-    fun mealsForType(type: String): List<MealEntryEntity> = meals.filter { it.mealType == type }
-}
-
 @HiltViewModel
 class NutritionViewModel @Inject constructor(
-    private val repository: NutritionRepository,
-    private val userPreferences: UserPreferencesRepository,
-    private val weightDao: WeightDao,
-    private val healthDao: HealthDao,
-    private val foodLibraryDao: com.lifedashboard.data.local.dao.FoodLibraryDao,
-    private val waterIntakeDao: com.lifedashboard.data.local.dao.WaterIntakeDao,
-    private val mealDao: com.lifedashboard.data.local.dao.MealDao,
-    private val planningDao: com.lifedashboard.data.local.dao.PlanningDao,
+    internal val repository: NutritionRepository,
+    internal val userPreferences: UserPreferencesRepository,
+    internal val weightDao: WeightDao,
+    internal val healthDao: HealthDao,
+    internal val foodLibraryDao: com.lifedashboard.data.local.dao.FoodLibraryDao,
+    internal val waterIntakeDao: com.lifedashboard.data.local.dao.WaterIntakeDao,
+    internal val mealDao: com.lifedashboard.data.local.dao.MealDao,
+    internal val planningDao: com.lifedashboard.data.local.dao.PlanningDao,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(NutritionUiState())
+    internal val _uiState = MutableStateFlow(NutritionUiState())
     val uiState: StateFlow<NutritionUiState> = _uiState.asStateFlow()
 
-    private var mealsJob: Job? = null
-    private var searchJob: Job? = null
+    internal var mealsJob: Job? = null
+    internal var searchJob: Job? = null
 
     init {
         // Observar objetivos del usuario y perfil antropométrico
@@ -296,7 +130,7 @@ class NutritionViewModel @Inject constructor(
         }
     }
 
-    private fun observeMealsForDate(date: LocalDate) {
+    internal fun observeMealsForDate(date: LocalDate) {
         mealsJob?.cancel()
         mealsJob = repository.observeMealsForDate(date)
             .onEach { list ->
@@ -306,7 +140,7 @@ class NutritionViewModel @Inject constructor(
             .launchIn(viewModelScope)
     }
 
-    private fun loadHealthDataForDate(date: LocalDate) {
+    internal fun loadHealthDataForDate(date: LocalDate) {
         viewModelScope.launch(Dispatchers.IO) {
             val zone = ZoneId.systemDefault()
             val millis = date.atStartOfDay(zone).toInstant().toEpochMilli()
@@ -335,7 +169,7 @@ class NutritionViewModel @Inject constructor(
         }
     }
 
-    private suspend fun executeSearch(query: String, category: FoodSourceCategory) {
+    internal suspend fun executeSearch(query: String, category: FoodSourceCategory) {
         _uiState.update { it.copy(isSearching = true) }
         // 1) Al instante: lo que ya está en el móvil (genéricos y catálogos)
         val own = ownMatches(query)
@@ -350,7 +184,7 @@ class NutritionViewModel @Inject constructor(
 
 
     /** Tus recetas y alimentos propios que coinciden con la búsqueda (van primero). */
-    private fun ownMatches(query: String): List<FoodCatalogItem> {
+    internal fun ownMatches(query: String): List<FoodCatalogItem> {
         val q = query.trim().lowercase()
         if (q.length < 2) return emptyList()
         val st = _uiState.value
@@ -359,256 +193,7 @@ class NutritionViewModel @Inject constructor(
             .filter { it.name.lowercase().contains(q) }
     }
 
-    // ─── "¿Qué como?" ────────────────────────────────────────────────────────
-
-    /** Ideas sin IA con lo que ya comes, para las calorías y proteína que te quedan. */
-    fun openIdeas(mealType: String) {
-        val st = _uiState.value
-        val own = st.recipes.map { with(com.lifedashboard.domain.food.Planning) { it.asFood() } } +
-            st.customFoods.map { with(com.lifedashboard.domain.food.Planning) { it.asFood() } }
-        val candidates = st.suggestionsFor(mealType) + own + st.favorites + st.recents
-        val ideas = com.lifedashboard.domain.food.MealIdeas.suggest(st.targetCalories - st.totalCalories, st.targetProtein - st.totalProtein, candidates)
-        _uiState.update { it.copy(ideasMealType = mealType, mealIdeas = ideas, aiIdeas = null, aiIdeasLoading = false) }
-    }
-
-    fun closeIdeas() { _uiState.update { it.copy(ideasMealType = null, aiIdeas = null, aiIdeasLoading = false) } }
-
-    fun requestAiIdeas() {
-        val st = _uiState.value
-        val type = st.ideasMealType ?: return
-        _uiState.update { it.copy(aiIdeasLoading = true) }
-        viewModelScope.launch {
-            val usual = (st.suggestionsFor(type) + st.favorites + st.recents).map { it.name }.distinct()
-            val ideas = repository.suggestMealIdeas((st.targetCalories - st.totalCalories).toInt(), (st.targetProtein - st.totalProtein).toInt().coerceAtLeast(0),
-                MealSectionType.labelFor(type), usual)
-            _uiState.update {
-                it.copy(aiIdeas = ideas ?: emptyList(), aiIdeasLoading = false,
-                    libraryMessage = if (ideas == null) "Gemini no ha respondido. Revisa tu clave o inténtalo luego." else it.libraryMessage)
-            }
-        }
-    }
-
-    /** Una idea de Gemini pasa a "Describir" para calcularla y revisarla en la cesta. */
-    fun useAiIdea(idea: com.lifedashboard.data.remote.food.FoodAiService.AiMealIdea) {
-        val type = _uiState.value.ideasMealType ?: "COMIDA"
-        closeIdeas()
-        openTextAiDialog(type)
-        onTextAiInputChange("${idea.name}: ${idea.description}")
-        analyzeTextAiMeal()
-    }
-
-    // ─── Recetas y alimentos propios ─────────────────────────────────────────
-
-    fun saveRecipe(name: String, servings: Int, items: List<BasketItem>, id: Long = 0) {
-        viewModelScope.launch(Dispatchers.IO) {
-            planningDao.upsertRecipe(com.lifedashboard.domain.food.Planning.recipe(name, servings,
-                items.map { com.lifedashboard.domain.food.Ingredient(it.food, it.grams) }, id))
-            _uiState.update { it.copy(libraryMessage = "Receta \"${name.trim()}\" guardada") }
-        }
-    }
-
-    fun deleteRecipe(r: com.lifedashboard.data.local.entity.RecipeEntity) {
-        viewModelScope.launch(Dispatchers.IO) {
-            planningDao.deleteRecipe(r.id)
-            offerUndo("Receta borrada") { planningDao.upsertRecipe(r) }
-        }
-    }
-
-    /** Ingredientes de una receta como cesta (para editarla). */
-    fun recipeBasket(r: com.lifedashboard.data.local.entity.RecipeEntity): List<BasketItem> =
-        com.lifedashboard.domain.food.Planning.ingredientsFromJson(r.ingredientsJson).map { BasketItem(it.food, it.grams) }
-
-    fun saveCustomFood(food: com.lifedashboard.data.local.entity.CustomFoodEntity) {
-        viewModelScope.launch(Dispatchers.IO) {
-            planningDao.upsertCustomFood(food)
-            _uiState.update { it.copy(libraryMessage = "\"${food.name}\" guardado en tus alimentos") }
-        }
-    }
-
-    fun deleteCustomFood(f: com.lifedashboard.data.local.entity.CustomFoodEntity) {
-        viewModelScope.launch(Dispatchers.IO) {
-            planningDao.deleteCustomFood(f.id)
-            offerUndo("Alimento borrado") { planningDao.upsertCustomFood(f) }
-        }
-    }
-
-    // ─── Plan de la semana ───────────────────────────────────────────────────
-
-    private var planJob: Job? = null
-
-    fun setPlanWeek(monday: LocalDate) {
-        _uiState.update { it.copy(planWeekStart = monday) }
-        val zone = ZoneId.systemDefault()
-        val start = monday.atStartOfDay(zone).toInstant().toEpochMilli()
-        val end = monday.plusDays(7).atStartOfDay(zone).toInstant().toEpochMilli() - 1
-        planJob?.cancel()
-        planJob = planningDao.observePlan(start, end).onEach { l -> _uiState.update { it.copy(planItems = l) } }.launchIn(viewModelScope)
-    }
-
-    fun addToPlan(items: List<BasketItem>, mealType: String, date: LocalDate) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val ms = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            val list = items.map { b ->
-                val recipe = com.lifedashboard.domain.food.Planning.recipeId(b.food)?.let { planningDao.recipe(it) }
-                com.lifedashboard.domain.food.Planning.planItem(b.food, b.grams, ms, mealType, recipe)
-            }
-            planningDao.insertPlanItems(list)
-            _uiState.update { it.copy(libraryMessage = "Añadido al plan del ${date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d", java.util.Locale("es", "ES")))}") }
-        }
-    }
-
-    fun deletePlanItem(item: com.lifedashboard.data.local.entity.PlanItemEntity) {
-        viewModelScope.launch(Dispatchers.IO) {
-            planningDao.deletePlanItem(item.id)
-            offerUndo("${item.name} quitado del plan") { planningDao.insertPlanItems(listOf(item.copy(id = 0))) }
-        }
-    }
-
-    /** Pasa lo planificado al diario de ese día y lo quita del plan. */
-    fun logPlanned(items: List<com.lifedashboard.data.local.entity.PlanItemEntity>) {
-        if (items.isEmpty()) return
-        viewModelScope.launch(Dispatchers.IO) {
-            val now = System.currentTimeMillis()
-            val ids = repository.insertMeals(items.map { p ->
-                MealEntryEntity(dateMillis = p.dateMillis, mealType = p.mealType, name = p.name, brand = p.brand, grams = p.grams,
-                    calories = p.calories, protein = p.protein, carbs = p.carbs, fat = p.fat, imageUrl = p.imageUrl,
-                    fiber = p.fiber, sugar = p.sugar, salt = p.salt, createdAt = now)
-            })
-            planningDao.deletePlanItems(items.map { it.id })
-            offerUndo(if (items.size == 1) "${items[0].name} registrado" else "${items.size} alimentos registrados") {
-                ids.forEach { repository.deleteMeal(it) }
-                planningDao.insertPlanItems(items.map { it.copy(id = 0) })
-            }
-        }
-    }
-
-    /** Copia el plan de esta semana a la siguiente. */
-    fun copyPlanToNextWeek() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val src = _uiState.value.planItems
-            if (src.isEmpty()) return@launch
-            // Se recalcula cada fecha (los cambios de hora no descuadran el día)
-            val zone = ZoneId.systemDefault()
-            planningDao.insertPlanItems(src.map {
-                val d = java.time.Instant.ofEpochMilli(it.dateMillis).atZone(zone).toLocalDate().plusWeeks(1)
-                it.copy(id = 0, dateMillis = d.atStartOfDay(zone).toInstant().toEpochMilli(), createdAt = System.currentTimeMillis())
-            })
-            _uiState.update { it.copy(libraryMessage = "Plan copiado a la semana siguiente") }
-        }
-    }
-
-    // ─── Lista de la compra ──────────────────────────────────────────────────
-
-    /** Rehace la lista con lo planificado de la semana visible; conserva lo añadido a mano y lo ya tachado. */
-    fun generateShopping() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val checked = planningDao.shoppingItems().filter { it.checked && !it.manual }.map { it.name.lowercase() }.toSet()
-            planningDao.deleteGeneratedShopping()
-            val lines = com.lifedashboard.domain.food.Planning.shoppingFrom(_uiState.value.planItems)
-            planningDao.insertShopping(lines.map {
-                com.lifedashboard.data.local.entity.ShoppingItemEntity(name = it.name, detail = it.detail, grams = it.grams, checked = it.name.lowercase() in checked)
-            })
-            _uiState.update { it.copy(libraryMessage = if (lines.isEmpty()) "No hay nada planificado esta semana" else "Lista creada con ${lines.size} productos") }
-        }
-    }
-
-    fun addShoppingItem(name: String) {
-        if (name.isBlank()) return
-        viewModelScope.launch(Dispatchers.IO) {
-            planningDao.insertShopping(listOf(com.lifedashboard.data.local.entity.ShoppingItemEntity(name = name.trim(), manual = true)))
-        }
-    }
-
-    fun toggleShopping(item: com.lifedashboard.data.local.entity.ShoppingItemEntity) {
-        viewModelScope.launch(Dispatchers.IO) { planningDao.setChecked(item.id, !item.checked) }
-    }
-
-    fun deleteShopping(item: com.lifedashboard.data.local.entity.ShoppingItemEntity) {
-        viewModelScope.launch(Dispatchers.IO) { planningDao.deleteShopping(item.id) }
-    }
-
-    fun clearCheckedShopping() {
-        viewModelScope.launch(Dispatchers.IO) { planningDao.deleteCheckedShopping() }
-    }
-
-    fun onBarcodeDetected(rawCode: String, mealType: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isScanningBarcode = true, activeMealType = mealType) }
-            val item = repository.findFoodByBarcode(rawCode)
-            if (item != null) {
-                _uiState.update {
-                    it.copy(
-                        isScanningBarcode = false,
-                        scannedFoodItem = item,
-                        scannedBarcode = rawCode,
-                        scannedUnknownBarcode = null
-                    )
-                }
-            } else {
-                _uiState.update {
-                    it.copy(
-                        isScanningBarcode = false,
-                        scannedFoodItem = null,
-                        scannedBarcode = rawCode,
-                        scannedUnknownBarcode = rawCode
-                    )
-                }
-            }
-        }
-    }
-
-    fun dismissScannedItem() {
-        _uiState.update { it.copy(scannedFoodItem = null, scannedUnknownBarcode = null, isScanningBarcode = false) }
-    }
-
-    fun addFoodFromCatalog(
-        item: FoodCatalogItem,
-        grams: Float,
-        mealType: String
-    ) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val factor = grams / 100f
-            val date = _uiState.value.selectedDate
-            val zone = ZoneId.systemDefault()
-            val dateMillis = date.atStartOfDay(zone).toInstant().toEpochMilli()
-
-            var calories = item.caloriesPer100g * factor
-            var protein = item.proteinPer100g * factor
-            var carbs = item.carbsPer100g * factor
-            var fat = item.fatPer100g * factor
-
-            if (calories <= 0f && (protein > 0f || carbs > 0f || fat > 0f)) {
-                calories = (protein * 4f) + (carbs * 4f) + (fat * 9f)
-            }
-            if (calories <= 0f && !item.name.contains("agua", ignoreCase = true)) {
-                val inf = FoodCatalogService.inferMacrosIfZero(item.name, 0f, protein, carbs, fat)
-                calories = inf.calories * factor
-                if (protein <= 0f) protein = inf.protein * factor
-                if (carbs <= 0f) carbs = inf.carbs * factor
-                if (fat <= 0f) fat = inf.fat * factor
-            }
-
-            val entry = MealEntryEntity(
-                dateMillis = dateMillis,
-                mealType = mealType,
-                name = item.name,
-                brand = item.brand,
-                grams = grams,
-                calories = calories,
-                protein = protein,
-                carbs = carbs,
-                fat = fat,
-                imageUrl = RealFoodImageResolver.resolve(item.name, item.brand, item.imageUrl),
-                fiber = item.fiberPer100g * factor,
-                sugar = item.sugarPer100g * factor,
-                salt = item.saltPer100g * factor
-            )
-            repository.insertMeal(entry)
-            delay(200)
-            requestNutritionAdvice()
-        }
-    }
-
+    internal var planJob: Job? = null
     // ─── Biblioteca: favoritos, recientes, comidas guardadas ──────────────────
 
     init {
@@ -766,12 +351,12 @@ class NutritionViewModel @Inject constructor(
         }
     }
 
-    private suspend fun foodLibraryDaoMealsBetween(start: Long, end: Long) =
+    internal suspend fun foodLibraryDaoMealsBetween(start: Long, end: Long) =
         repository.mealsBetween(start, end)
 
-    private var undoAction: (suspend () -> Unit)? = null
+    internal var undoAction: (suspend () -> Unit)? = null
 
-    private fun offerUndo(message: String, action: suspend () -> Unit) {
+    internal fun offerUndo(message: String, action: suspend () -> Unit) {
         undoAction = action
         _uiState.update { it.copy(undo = UndoInfo(message)) }
     }
@@ -829,7 +414,7 @@ class NutritionViewModel @Inject constructor(
         dismissLabel()
     }
 
-    private fun com.lifedashboard.data.local.entity.FavoriteFoodEntity.toCatalogItem() = FoodCatalogItem(
+    internal fun com.lifedashboard.data.local.entity.FavoriteFoodEntity.toCatalogItem() = FoodCatalogItem(
         id = "fav_$key",
         name = name,
         brand = brand,
@@ -846,7 +431,7 @@ class NutritionViewModel @Inject constructor(
         saltPer100g = saltPer100g
     )
 
-    private fun MealEntryEntity.toPer100CatalogItem(): FoodCatalogItem {
+    internal fun MealEntryEntity.toPer100CatalogItem(): FoodCatalogItem {
         val f = if (grams > 0f) 100f / grams else 1f
         return FoodCatalogItem(
             id = "rec_${foodKey(name, brand)}",
@@ -910,11 +495,11 @@ class NutritionViewModel @Inject constructor(
         }
     }
 
-    private var waterJob: kotlinx.coroutines.Job? = null
-    private var weekJob: kotlinx.coroutines.Job? = null
+    internal var waterJob: kotlinx.coroutines.Job? = null
+    internal var weekJob: kotlinx.coroutines.Job? = null
 
     /** Agua del día y resumen de los 7 días que terminan en el día elegido. */
-    private fun observeDayExtras(date: LocalDate) {
+    internal fun observeDayExtras(date: LocalDate) {
         val zone = ZoneId.systemDefault()
         val day = date.atStartOfDay(zone).toInstant().toEpochMilli()
         waterJob?.cancel()
@@ -1050,7 +635,7 @@ class NutritionViewModel @Inject constructor(
     }
 
     /** Últimos datos de perfil (sexo, edad, actividad) para la calculadora. */
-    private var energyGoals = com.lifedashboard.data.repository.UserGoals()
+    internal var energyGoals = com.lifedashboard.data.repository.UserGoals()
 
     init {
         viewModelScope.launch { userPreferences.userGoals.collect { energyGoals = it } }
@@ -1136,286 +721,9 @@ class NutritionViewModel @Inject constructor(
         }
     }
 
-    // ─── Análisis de Foto con Gemini AI ───────────────────────────────────────
-
-    fun setStagedPhoto(bitmap: Bitmap, mealType: String) {
-        _uiState.update {
-            it.copy(
-                stagedBitmap = bitmap,
-                stagedDescription = "",
-                activeMealType = mealType,
-                aiResultItems = null,
-                aiErrorMessage = null,
-                aiExplanation = null
-            )
-        }
-    }
-
-    fun onStagedDescriptionChange(desc: String) {
-        _uiState.update { it.copy(stagedDescription = desc) }
-    }
-
-    fun clearStagedPhoto() {
-        _uiState.update {
-            it.copy(
-                stagedBitmap = null,
-                stagedDescription = "",
-                aiResultItems = null,
-                aiErrorMessage = null,
-                aiExplanation = null,
-                isAiAnalyzing = false
-            )
-        }
-    }
-
-    fun analyzeStagedPhoto() {
-        val bitmap = _uiState.value.stagedBitmap ?: return
-        val desc = _uiState.value.stagedDescription
-        val targetMeal = _uiState.value.activeMealType
-        val existingItemsForMeal = _uiState.value.meals
-            .filter { it.mealType.equals(targetMeal, ignoreCase = true) }
-            .map { "${it.name} (${it.grams.toInt()}g)" }
-
-        _uiState.update { it.copy(isAiAnalyzing = true, aiErrorMessage = null) }
-
-        viewModelScope.launch {
-            when (val result = repository.analyzeFoodPhoto(bitmap, desc, targetMeal, existingItemsForMeal)) {
-                is FoodAiResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isAiAnalyzing = false,
-                            aiResultItems = result.items,
-                            aiExplanation = result.explanation
-                        )
-                    }
-                }
-                is FoodAiResult.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isAiAnalyzing = false,
-                            aiErrorMessage = result.message
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun updateAiResultItem(index: Int, item: DetectedFoodItem) {
-        val current = _uiState.value.aiResultItems?.toMutableList() ?: return
-        if (index in current.indices) {
-            current[index] = item
-            _uiState.update { it.copy(aiResultItems = current) }
-        }
-    }
-
-    fun removeAiResultItem(index: Int) {
-        val current = _uiState.value.aiResultItems?.toMutableList() ?: return
-        if (index in current.indices) {
-            current.removeAt(index)
-            _uiState.update { it.copy(aiResultItems = current) }
-        }
-    }
-
-    /** Convierte lo detectado por la IA en elementos de la cesta para revisarlos antes de guardar. */
-    fun aiItemsToBasket(items: List<DetectedFoodItem>): List<BasketItem> = items.map { item ->
-        val brand = if (!item.isGeneric && item.brand.isNotBlank() && !item.brand.equals("genérico", true) && !item.brand.equals("casero", true)) item.brand else "Genérico"
-        var kcal = item.calories; var p = item.protein; var c = item.carbs; var f = item.fat
-        if (kcal <= 0f && (p > 0f || c > 0f || f > 0f)) kcal = p * 4f + c * 4f + f * 9f
-        val grams = item.grams.takeIf { it > 0f } ?: 100f
-        if (kcal <= 0f && !item.name.contains("agua", true)) {
-            val factor = grams / 100f
-            val inf = FoodCatalogService.inferMacrosIfZero(item.name, 0f, p, c, f)
-            kcal = inf.calories * factor
-            if (p <= 0f) p = inf.protein * factor
-            if (c <= 0f) c = inf.carbs * factor
-            if (f <= 0f) f = inf.fat * factor
-        }
-        val per = 100f / grams
-        BasketItem(
-            FoodCatalogItem(
-                id = "ai_${item.name.hashCode()}_${System.nanoTime()}",
-                name = item.name, brand = brand,
-                caloriesPer100g = kcal * per, proteinPer100g = p * per, carbsPer100g = c * per, fatPer100g = f * per,
-                servingSizeGrams = grams, servingDescription = "${grams.toInt()} g",
-                imageUrl = RealFoodImageResolver.resolve(item.name, brand), isGeneric = brand == "Genérico",
-            ),
-            grams,
-        )
-    }
-
-    fun confirmAiItems(items: List<DetectedFoodItem>, mealType: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val date = _uiState.value.selectedDate
-            val zone = ZoneId.systemDefault()
-            val dateMillis = date.atStartOfDay(zone).toInstant().toEpochMilli()
-
-            val entities = items.map { item ->
-                val finalBrand = if (!item.isGeneric && item.brand.isNotBlank() && !item.brand.equals("genérico", ignoreCase = true) && !item.brand.equals("casero", ignoreCase = true)) {
-                    item.brand
-                } else {
-                    "Genérico"
-                }
-                var safeKcal = item.calories
-                var safeP = item.protein
-                var safeC = item.carbs
-                var safeF = item.fat
-                if (safeKcal <= 0f && (safeP > 0f || safeC > 0f || safeF > 0f)) {
-                    safeKcal = (safeP * 4f) + (safeC * 4f) + (safeF * 9f)
-                }
-                if (safeKcal <= 0f && !item.name.contains("agua", ignoreCase = true)) {
-                    val factor = if (item.grams > 0f) item.grams / 100f else 1f
-                    val inf = FoodCatalogService.inferMacrosIfZero(item.name, 0f, safeP, safeC, safeF)
-                    safeKcal = inf.calories * factor
-                    if (safeP <= 0f) safeP = inf.protein * factor
-                    if (safeC <= 0f) safeC = inf.carbs * factor
-                    if (safeF <= 0f) safeF = inf.fat * factor
-                }
-
-                MealEntryEntity(
-                    dateMillis = dateMillis,
-                    mealType = mealType,
-                    name = item.name,
-                    brand = finalBrand,
-                    grams = item.grams,
-                    calories = safeKcal,
-                    protein = safeP,
-                    carbs = safeC,
-                    fat = safeF,
-                    imageUrl = RealFoodImageResolver.resolve(item.name, finalBrand)
-                )
-            }
-            repository.insertMeals(entities)
-            clearStagedPhoto()
-            delay(200)
-            requestNutritionAdvice()
-        }
-    }
-
-    // ─── Registro de Comida por Texto con IA (Sin Foto) ───────────────────────
-
-    fun openTextAiDialog(mealType: String) {
-        _uiState.update {
-            it.copy(
-                showTextAiDialog = true,
-                textAiMealType = mealType,
-                textAiInput = "",
-                textAiResultItems = null,
-                textAiErrorMessage = null,
-                textAiExplanation = null,
-                isTextAiAnalyzing = false
-            )
-        }
-    }
-
-    fun closeTextAiDialog() {
-        _uiState.update { it.copy(showTextAiDialog = false) }
-    }
-
-    fun onTextAiInputChange(text: String) {
-        _uiState.update { it.copy(textAiInput = text, textAiResultItems = null, textAiErrorMessage = null) }
-    }
-
-    fun analyzeTextAiMeal() {
-        val input = _uiState.value.textAiInput.trim()
-        if (input.isBlank()) return
-
-        val targetMeal = _uiState.value.textAiMealType.ifBlank { _uiState.value.activeMealType }
-        val existingItemsForMeal = _uiState.value.meals
-            .filter { it.mealType.equals(targetMeal, ignoreCase = true) }
-            .map { "${it.name} (${it.grams.toInt()}g)" }
-
-        _uiState.update { it.copy(isTextAiAnalyzing = true, textAiErrorMessage = null) }
-        viewModelScope.launch {
-            when (val result = repository.analyzeFoodText(input, targetMeal, existingItemsForMeal)) {
-                is FoodAiResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isTextAiAnalyzing = false,
-                            textAiResultItems = result.items,
-                            textAiExplanation = result.explanation
-                        )
-                    }
-                }
-                is FoodAiResult.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isTextAiAnalyzing = false,
-                            textAiErrorMessage = result.message
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun updateTextAiResultItem(index: Int, item: DetectedFoodItem) {
-        val current = _uiState.value.textAiResultItems?.toMutableList() ?: return
-        if (index in current.indices) {
-            current[index] = item
-            _uiState.update { it.copy(textAiResultItems = current) }
-        }
-    }
-
-    fun removeTextAiResultItem(index: Int) {
-        val current = _uiState.value.textAiResultItems?.toMutableList() ?: return
-        if (index in current.indices) {
-            current.removeAt(index)
-            _uiState.update { it.copy(textAiResultItems = current) }
-        }
-    }
-
-    fun confirmTextAiItems(items: List<DetectedFoodItem>, mealType: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val date = _uiState.value.selectedDate
-            val zone = ZoneId.systemDefault()
-            val dateMillis = date.atStartOfDay(zone).toInstant().toEpochMilli()
-
-            val entities = items.map { item ->
-                val finalBrand = if (!item.isGeneric && item.brand.isNotBlank() && !item.brand.equals("genérico", ignoreCase = true) && !item.brand.equals("casero", ignoreCase = true)) {
-                    item.brand
-                } else {
-                    "Genérico"
-                }
-                var safeKcal = item.calories
-                var safeP = item.protein
-                var safeC = item.carbs
-                var safeF = item.fat
-                if (safeKcal <= 0f && (safeP > 0f || safeC > 0f || safeF > 0f)) {
-                    safeKcal = (safeP * 4f) + (safeC * 4f) + (safeF * 9f)
-                }
-                if (safeKcal <= 0f && !item.name.contains("agua", ignoreCase = true)) {
-                    val factor = if (item.grams > 0f) item.grams / 100f else 1f
-                    val inf = FoodCatalogService.inferMacrosIfZero(item.name, 0f, safeP, safeC, safeF)
-                    safeKcal = inf.calories * factor
-                    if (safeP <= 0f) safeP = inf.protein * factor
-                    if (safeC <= 0f) safeC = inf.carbs * factor
-                    if (safeF <= 0f) safeF = inf.fat * factor
-                }
-
-                MealEntryEntity(
-                    dateMillis = dateMillis,
-                    mealType = mealType,
-                    name = item.name,
-                    brand = finalBrand,
-                    grams = item.grams,
-                    calories = safeKcal,
-                    protein = safeP,
-                    carbs = safeC,
-                    fat = safeF,
-                    imageUrl = RealFoodImageResolver.resolve(item.name, finalBrand)
-                )
-            }
-            repository.insertMeals(entities)
-            closeTextAiDialog()
-            delay(200)
-            requestNutritionAdvice()
-        }
-    }
-
     // ─── Asesor / Coach Nutricional ──────────────────────────────────────────
 
-    private var adviceJob: kotlinx.coroutines.Job? = null
+    internal var adviceJob: kotlinx.coroutines.Job? = null
 
     fun requestNutritionAdvice(force: Boolean = false) {
         adviceJob?.cancel()

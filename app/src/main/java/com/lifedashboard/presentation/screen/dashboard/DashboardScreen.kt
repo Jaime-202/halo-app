@@ -49,6 +49,7 @@ fun DashboardScreen(
     onNavigateToProgress: (String) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val syncProblem by viewModel.syncProblem.collectAsStateWithLifecycle()
     var showAddWeightModal by remember { mutableStateOf(false) }
     var showEditMetrics by remember { mutableStateOf(false) }
     val haptics = rememberHaloHaptics()
@@ -67,6 +68,7 @@ fun DashboardScreen(
         onNavigateToNutrition = onNavigateToNutrition,
         onNavigateToSettings  = onNavigateToSettings,
         onNavigateToProgress  = onNavigateToProgress,
+        syncProblem           = syncProblem?.message,
         onEditMetrics         = { showEditMetrics = true },
         isRefreshing          = state.isRefreshing,
         onRefresh             = { viewModel.refresh() },
@@ -116,6 +118,7 @@ fun DashboardContent(
     onNavigateToSettings: () -> Unit = {},
     onEditMetrics: () -> Unit = {},
     onNavigateToProgress: (String) -> Unit = {},
+    syncProblem: String? = null,
     onAddWater: () -> Unit = {},
     onSaveMood: (Int, Int) -> Unit = { _, _ -> },
     isRefreshing: Boolean = false,
@@ -196,6 +199,7 @@ fun DashboardContent(
             }
 
             // 5. Una sola frase
+            syncProblem?.let { SyncProblemCard(it, onRetry = onRefresh, onSettings = onNavigateToSettings) }
             todayInsight(state, numbers)?.let { InsightLine(it) }
 
             // ── Debajo del pliegue: detalle ──
@@ -488,3 +492,21 @@ private fun DashboardAddWeightModal(
  * Comido frente a gastado hoy. El gasto es el basal proporcional a la hora del día
  * más las calorías activas de Health Connect (o el TDEE estimado si no hay datos).
  */
+
+
+/** Aviso cuando la sincronización con Health Connect deja de funcionar. */
+@Composable
+private fun SyncProblemCard(message: String, onRetry: () -> Unit, onSettings: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(Panel).border(1.dp, Ember.copy(alpha = 0.6f), shape).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("SINCRONIZACIÓN", color = Ember, style = androidx.compose.ui.text.TextStyle(fontFamily = MonoFamily, fontSize = 11.sp, letterSpacing = 1.2.sp))
+        Text(message, color = TextHigh, style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onRetry) { Text("Reintentar", color = Ion) }
+            TextButton(onClick = onSettings) { Text("Abrir Ajustes", color = TextMute) }
+        }
+    }
+}

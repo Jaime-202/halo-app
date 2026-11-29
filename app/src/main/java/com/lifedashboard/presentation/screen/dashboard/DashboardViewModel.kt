@@ -106,6 +106,11 @@ class DashboardViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
+    /** Aviso si la sincronización con Health Connect ha dejado de funcionar. */
+    val syncProblem: StateFlow<com.lifedashboard.core.health.SyncStatus.Problem?> = com.lifedashboard.core.health.SyncStatus.observe(context)
+        .map { if (it.shouldWarn) it.problem else null }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     private var todayHealthJob: kotlinx.coroutines.Job? = null
     private var todayMealsJob: kotlinx.coroutines.Job? = null
 

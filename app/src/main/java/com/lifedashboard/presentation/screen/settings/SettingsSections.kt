@@ -813,6 +813,18 @@ internal fun DataSection(state: SettingsState, viewModel: SettingsViewModel, act
             }
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        val perf = remember { com.lifedashboard.core.perf.PerfMonitor.summary(context) }
+        SettingsItem(
+            icon      = Icons.Default.Speed,
+            iconColor = Ion,
+            title     = "Rendimiento en este móvil",
+            subtitle  = listOfNotNull(
+                perf.startupMedianMs?.let { "Arranque ${"%.1f".format(java.util.Locale("es", "ES"), it / 1000f)} s (mediana de ${perf.startups})" },
+                perf.slowFramePct?.let { "${"%.1f".format(java.util.Locale("es", "ES"), it)} % de fotogramas lentos (7 días)" },
+            ).joinToString(" · ").ifBlank { "Se mide solo, sin enviar nada. Vuelve después de usar la app un rato." },
+            trailing  = {}
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         var showPolicy by remember { mutableStateOf(false) }
         SettingsItem(
             icon      = Icons.Default.Shield,

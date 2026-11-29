@@ -53,7 +53,10 @@ class MainActivity : ComponentActivity() {
             userPreferences.userGoals.first()
             ready = true
             // Avisa al sistema de que la app ya es usable (mejora las optimizaciones de arranque)
-            window.decorView.post { reportFullyDrawn() }
+            window.decorView.post {
+                reportFullyDrawn()
+                com.lifedashboard.core.perf.PerfMonitor.recordStartup(this@MainActivity)
+            }
         }
         enableEdgeToEdge()
         handleShortcut(intent)
@@ -111,8 +114,14 @@ class MainActivity : ComponentActivity() {
         ShortcutBus.pending.value = id
     }
 
+    override fun onPause() {
+        com.lifedashboard.core.perf.PerfMonitor.stop(this)
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        com.lifedashboard.core.perf.PerfMonitor.start(this)
         com.lifedashboard.core.util.Today.refresh()
         lifecycleScope.launch(Dispatchers.IO) {
             WidgetUpdateWorker.updateAllWidgets(applicationContext)
