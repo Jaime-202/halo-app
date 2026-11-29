@@ -36,6 +36,8 @@ object NotificationHelper {
     const val NOTIFICATION_HYDRATION_ID = 1002
     const val NOTIFICATION_DAILY_ID = 1003
     const val NOTIFICATION_TEST_ID = 9999
+    const val NOTIFICATION_WATER_ID = 1004
+    const val CHANNEL_WATER_ID = "halo_water_channel"
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -82,7 +84,39 @@ object NotificationHelper {
                 setShowBadge(true)
             }
             manager.createNotificationChannel(dailyChannel)
+
+            // 5. Canal Agua (solo si activas el aviso de agua)
+            manager.createNotificationChannel(NotificationChannel(CHANNEL_WATER_ID, "Agua", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Aviso cuando vas por detrás de tu objetivo de agua"
+                enableVibration(false)
+            })
         }
+    }
+
+    /** Aviso de agua con botones para sumar sin abrir la app. */
+    fun showWaterReminder(context: Context, drunkMl: Int, targetMl: Int) {
+        createChannels(context)
+        if (!hasPostNotificationPermission(context)) return
+        val es = java.util.Locale("es", "ES")
+        fun action(ml: Int): NotificationCompat.Action {
+            val i = Intent(context, AddWaterReceiver::class.java).putExtra(AddWaterReceiver.EXTRA_ML, ml)
+            val pi = PendingIntent.getBroadcast(context, 4000 + ml, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            return NotificationCompat.Action.Builder(null, "+$ml ml", pi).build()
+        }
+        val open = PendingIntent.getActivity(context, 4001, Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(context, CHANNEL_WATER_ID)
+            .setSmallIcon(com.lifedashboard.R.drawable.ic_launcher_monochrome)
+            .setContentTitle("¿Un vaso de agua?")
+            .setContentText("Llevas ${"%.1f".format(es, drunkMl / 1000f)} de ${"%.1f".format(es, targetMl / 1000f)} L hoy")
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .addAction(action(250))
+            .addAction(action(500))
+            .build()
+        try { NotificationManagerCompat.from(context).notify(NOTIFICATION_WATER_ID, n) } catch (_: SecurityException) { }
     }
 
     private fun hasPostNotificationPermission(context: Context): Boolean {

@@ -110,6 +110,13 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     )
     val coreHealthPermissions = healthPermissions.take(5).toSet()
 
+    val healthWriteLauncher = rememberLauncherForActivityResult(
+        contract = PermissionController.createRequestPermissionResultContract()
+    ) { granted ->
+        if (granted.any { it in com.lifedashboard.core.health.HealthConnectWriter.WRITE_PERMISSIONS }) viewModel.setWriteHealthConnect(true)
+        else Toast.makeText(context, "Sin permiso para guardar en Health Connect", Toast.LENGTH_SHORT).show()
+    }
+
     val healthPermissionLauncher = rememberLauncherForActivityResult(
         contract = PermissionController.createRequestPermissionResultContract()
     ) { grantedPermissions ->
@@ -143,6 +150,10 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
             requestCalendar = { calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR) },
             exportCsv = { exportCsvLauncher.launch(viewModel.csvFileName()) },
             setupAutoBackup = { backupPasswordMode = "AUTO" },
+            enableHealthWrite = {
+                try { healthWriteLauncher.launch(com.lifedashboard.core.health.HealthConnectWriter.WRITE_PERMISSIONS) }
+                catch (e: Exception) { Toast.makeText(context, "Health Connect no está disponible", Toast.LENGTH_SHORT).show() }
+            },
         )
     }
 

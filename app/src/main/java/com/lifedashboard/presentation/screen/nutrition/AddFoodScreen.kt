@@ -63,6 +63,7 @@ internal fun AddFoodScreen(
     onLabel: () -> Unit,
     onDescribe: (String) -> Unit,
     onDismiss: () -> Unit,
+    onVoice: ((String) -> Unit)? = null,
     initialBasket: List<BasketItem> = emptyList(),
     /** Texto de cabecera en lugar de "Añadir a" (por ejemplo, al planificar). */
     title: String? = null,
@@ -144,6 +145,7 @@ internal fun AddFoodScreen(
                 Quick(Icons.Outlined.PhotoCamera, "Foto", Modifier.weight(1f)) { onPhoto(mealType) }
                 Quick(Icons.Outlined.DocumentScanner, "Etiqueta", Modifier.weight(1f)) { onLabel() }
                 Quick(Icons.Outlined.AutoAwesome, "Describir", Modifier.weight(1f)) { onDescribe(mealType) }
+                if (onVoice != null) Quick(Icons.Outlined.Mic, "Voz", Modifier.weight(1f)) { onVoice(mealType) }
             }
 
             val searching = state.searchQuery.isNotBlank()

@@ -125,6 +125,13 @@ class ScreenshotTour {
             scenario = it
             waitFor("BALANCE HOY"); shot("01-hoy")
             compose.onNodeWithContentDescription("Comida").performClick(); shot("02-comida")
+            compose.onNodeWithText("¿Qué como?").performScrollTo().performClick()
+            waitFor("IDEAS PARA"); shot("02l-que-como")
+            compose.onAllNodes(hasText("Añadir")).onFirst().performClick()
+            waitFor("en la cesta"); shot("02m-idea-cesta")
+            compose.onNodeWithContentDescription("Cerrar").performClick()
+            compose.waitForIdle()
+            compose.onRoot().performTouchInput { swipeDown(startY = top + 200f, endY = bottom * 0.9f, durationMillis = 300) }
             compose.onNodeWithContentDescription("Ver semana").performClick(); shot("02c-comida-semana")
             compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.7f, endY = top + 10f, durationMillis = 400) }
             shot("02b-comida-dia")

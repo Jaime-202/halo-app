@@ -28,6 +28,10 @@
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
+    <!-- Escritura opcional (Ajustes → Conexiones → Guardar en Health Connect) -->
+    <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
+    <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
+    <uses-permission android:name="android.permission.health.WRITE_HYDRATION" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
@@ -114,6 +118,23 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+
+        <!-- ─── Botón de agua en los ajustes rápidos ─── -->
+        <service
+            android:name=".presentation.tile.WaterTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_water"
+            android:label="Agua"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- ─── Aviso de agua: botones +250 / +500 ml ─── -->
+        <receiver
+            android:name=".core.notification.AddWaterReceiver"
+            android:exported="false" />
 
         <!-- ─── Cámara: archivo temporal para las fotos de progreso ─── -->
         <provider

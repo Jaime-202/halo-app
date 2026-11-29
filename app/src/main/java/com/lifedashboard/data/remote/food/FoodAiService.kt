@@ -1072,6 +1072,44 @@ class FoodAiService @Inject constructor(
      * Utiliza directamente el motor local heurístico para NO gastar la cuota de la API de Gemini,
      * reservando los usos exclusivamente para escaneo de fotos y texto libre de platos.
      */
+    /** Idea de comida propuesta por Gemini. */
+    data class AiMealIdea(val name: String, val description: String, val kcal: Int, val protein: Int)
+
+    /**
+     * Ideas de comida para lo que te queda del día. Devuelve null si no hay clave de Gemini
+     * o la respuesta no se pudo leer (la app usa entonces sus ideas sin IA).
+     */
+    suspend fun suggestMealIdeas(remainingKcal: Int, remainingProtein: Int, mealType: String, usualFoods: List<String>): List<AiMealIdea>? = withContext(Dispatchers.IO) {
+        val g = userPreferences.userGoals.first()
+        val apiKey = g.geminiApiKey.ifBlank { BuildConfig.GEMINI_API_KEY.takeIf { it.isNotBlank() && !it.contains("PEGA_AQUI") } ?: "" }
+        if (apiKey.isBlank()) return@withContext null
+        val prompt = """
+            Eres un nutricionista en España. Propón 4 ideas sencillas y realistas para ${mealType.lowercase()} que sumen como máximo
+            $remainingKcal kcal y aporten cerca de $remainingProtein g de proteína. Usa productos de supermercado español.
+            Ten en cuenta lo que esta persona suele comer: ${usualFoods.take(15).joinToString(", ").ifBlank { "sin datos" }}.
+            Responde SOLO con un array JSON: [{"nombre": "...", "descripcion": "ingredientes con cantidades en gramos", "kcal": 0, "proteina": 0}]
+        """.trimIndent()
+        for (modelName in GeminiModelManager.getCandidateModels(apiKey, g.geminiModel)) {
+            try {
+                val model = GenerativeModel(modelName = modelName, apiKey = apiKey, generationConfig = generationConfig {
+                    temperature = 0.6f; maxOutputTokens = 1500; responseMimeType = "application/json"
+                })
+                val text = model.generateContent(prompt).text?.trim().orEmpty()
+                if (text.isBlank()) continue
+                val arr = JSONArray(text.substring(text.indexOf('['), text.lastIndexOf(']') + 1))
+                val ideas = (0 until arr.length()).map { i ->
+                    val o = arr.getJSONObject(i)
+                    AiMealIdea(o.optString("nombre"), o.optString("descripcion"), o.optInt("kcal"), o.optInt("proteina"))
+                }.filter { it.name.isNotBlank() }
+                if (ideas.isNotEmpty()) return@withContext ideas
+            } catch (e: Exception) {
+                Log.w(TAG, "Ideas con $modelName: ${e.message}")
+                if ((e.message ?: "").contains("quota", true)) break
+            }
+        }
+        null
+    }
+
     suspend fun generateNutritionAdvice(
         consumedCalories: Float,
         targetCalories: Float,

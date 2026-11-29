@@ -138,6 +138,11 @@ data class NutritionUiState(
     val planWeekStart: LocalDate = com.lifedashboard.core.util.Today.date.value.with(java.time.DayOfWeek.MONDAY),
     val planItems: List<com.lifedashboard.data.local.entity.PlanItemEntity> = emptyList(),
     val shopping: List<com.lifedashboard.data.local.entity.ShoppingItemEntity> = emptyList(),
+    // "¿Qué como?"
+    val ideasMealType: String? = null,
+    val mealIdeas: List<com.lifedashboard.domain.food.MealIdea> = emptyList(),
+    val aiIdeas: List<com.lifedashboard.data.remote.food.FoodAiService.AiMealIdea>? = null,
+    val aiIdeasLoading: Boolean = false,
 ) {
     val fiberTarget: Float get() = com.lifedashboard.domain.food.Planning.fiberTarget(targetCalories)
     val sugarLimit: Float get() = com.lifedashboard.domain.food.Planning.sugarLimit(targetCalories)
@@ -352,6 +357,44 @@ class NutritionViewModel @Inject constructor(
         return (st.recipes.map { with(com.lifedashboard.domain.food.Planning) { it.asFood() } } +
             st.customFoods.map { with(com.lifedashboard.domain.food.Planning) { it.asFood() } })
             .filter { it.name.lowercase().contains(q) }
+    }
+
+    // ─── "¿Qué como?" ────────────────────────────────────────────────────────
+
+    /** Ideas sin IA con lo que ya comes, para las calorías y proteína que te quedan. */
+    fun openIdeas(mealType: String) {
+        val st = _uiState.value
+        val own = st.recipes.map { with(com.lifedashboard.domain.food.Planning) { it.asFood() } } +
+            st.customFoods.map { with(com.lifedashboard.domain.food.Planning) { it.asFood() } }
+        val candidates = st.suggestionsFor(mealType) + own + st.favorites + st.recents
+        val ideas = com.lifedashboard.domain.food.MealIdeas.suggest(st.targetCalories - st.totalCalories, st.targetProtein - st.totalProtein, candidates)
+        _uiState.update { it.copy(ideasMealType = mealType, mealIdeas = ideas, aiIdeas = null, aiIdeasLoading = false) }
+    }
+
+    fun closeIdeas() { _uiState.update { it.copy(ideasMealType = null, aiIdeas = null, aiIdeasLoading = false) } }
+
+    fun requestAiIdeas() {
+        val st = _uiState.value
+        val type = st.ideasMealType ?: return
+        _uiState.update { it.copy(aiIdeasLoading = true) }
+        viewModelScope.launch {
+            val usual = (st.suggestionsFor(type) + st.favorites + st.recents).map { it.name }.distinct()
+            val ideas = repository.suggestMealIdeas((st.targetCalories - st.totalCalories).toInt(), (st.targetProtein - st.totalProtein).toInt().coerceAtLeast(0),
+                MealSectionType.labelFor(type), usual)
+            _uiState.update {
+                it.copy(aiIdeas = ideas ?: emptyList(), aiIdeasLoading = false,
+                    libraryMessage = if (ideas == null) "Gemini no ha respondido. Revisa tu clave o inténtalo luego." else it.libraryMessage)
+            }
+        }
+    }
+
+    /** Una idea de Gemini pasa a "Describir" para calcularla y revisarla en la cesta. */
+    fun useAiIdea(idea: com.lifedashboard.data.remote.food.FoodAiService.AiMealIdea) {
+        val type = _uiState.value.ideasMealType ?: "COMIDA"
+        closeIdeas()
+        openTextAiDialog(type)
+        onTextAiInputChange("${idea.name}: ${idea.description}")
+        analyzeTextAiMeal()
     }
 
     // ─── Recetas y alimentos propios ─────────────────────────────────────────
@@ -863,10 +906,7 @@ class NutritionViewModel @Inject constructor(
 
     fun addWater(ml: Int) {
         viewModelScope.launch(Dispatchers.IO) {
-            val day = _uiState.value.selectedDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            waterIntakeDao.insert(
-                com.lifedashboard.data.local.entity.WaterIntakeEntity(dateMillis = day, timestampMillis = System.currentTimeMillis(), amountMl = ml)
-            )
+            com.lifedashboard.core.water.WaterLogger.add(context, ml, _uiState.value.selectedDate)
         }
     }
 

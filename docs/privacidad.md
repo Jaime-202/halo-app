@@ -1,6 +1,6 @@
 # Política de privacidad de Halo
 
-Última actualización: 29 de noviembre de 2026
+Última actualización: 1 de diciembre de 2026
 
 ## Resumen
 
@@ -10,7 +10,7 @@ Halo funciona sin cuentas ni servidores propios. Todo lo que registras se guarda
 
 • Tu perfil: nombre, sexo, edad, altura, peso y objetivos.
 • Lo que registras: comidas, agua, peso, ánimo y energía, y recordatorios.
-• De Health Connect, si das permiso: pasos, distancia, calorías activas y totales, metabolismo basal, sueño, sesiones de ejercicio, pulso, pulso en reposo y variabilidad cardiaca. Halo solo lee estos datos; no escribe en Health Connect.
+• De Health Connect, si das permiso: pasos, distancia, calorías activas y totales, metabolismo basal, sueño, sesiones de ejercicio, pulso, pulso en reposo y variabilidad cardiaca. Si activas "Guardar en Health Connect" en Ajustes, Halo también escribe ahí tus comidas, tu peso y el agua que apuntas, para que otras apps de salud los vean; puedes desactivarlo cuando quieras.
 • Del calendario, si das permiso: los eventos del día, solo para mostrarlos en la app.
 
 ## Dónde se guardan

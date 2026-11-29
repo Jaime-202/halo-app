@@ -125,14 +125,18 @@ class ProgressViewModel @Inject constructor(
 
     fun logWeight(kg: Float) {
         viewModelScope.launch(Dispatchers.IO) {
-            weightDao.upsert(WeightEntryEntity(dateMillis = System.currentTimeMillis(), weightKg = kg))
+            val now = System.currentTimeMillis()
+            val id = weightDao.upsert(WeightEntryEntity(dateMillis = now, weightKg = kg))
+            com.lifedashboard.core.health.HealthConnectWriter.writeWeight(context, id, kg, now)
             prefs.updateWeight(kg)
             energyTargets.recalculate()
             com.lifedashboard.core.worker.WidgetUpdateWorker.updateAllWidgets(context)
         }
     }
 
-    fun deleteWeight(w: WeightEntryEntity) { viewModelScope.launch(Dispatchers.IO) { weightDao.deleteById(w.id) } }
+    fun deleteWeight(w: WeightEntryEntity) {
+        viewModelScope.launch(Dispatchers.IO) { weightDao.deleteById(w.id); com.lifedashboard.core.health.HealthConnectWriter.deleteWeight(context, w.id) }
+    }
 
     // ─── Medidas y fotos ─────────────────────────────────────────────────────
 

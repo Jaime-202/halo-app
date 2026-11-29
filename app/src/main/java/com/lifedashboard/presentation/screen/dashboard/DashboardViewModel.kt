@@ -99,7 +99,8 @@ class DashboardViewModel @Inject constructor(
     private val energyTargets: com.lifedashboard.data.repository.EnergyTargetsManager,
     private val waterIntakeDao: com.lifedashboard.data.local.dao.WaterIntakeDao,
     private val moodDao: com.lifedashboard.data.local.dao.MoodDao,
-    private val scheduler: com.lifedashboard.core.worker.WorkManagerScheduler
+    private val scheduler: com.lifedashboard.core.worker.WorkManagerScheduler,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DashboardUiState())
@@ -352,13 +353,9 @@ class DashboardViewModel @Inject constructor(
 
     fun addWeightEntry(weight: Float, note: String?) {
         viewModelScope.launch(Dispatchers.IO) {
-            weightDao.upsert(
-                WeightEntryEntity(
-                    dateMillis = System.currentTimeMillis(),
-                    weightKg = weight,
-                    note = note
-                )
-            )
+            val now = System.currentTimeMillis()
+            val id = weightDao.upsert(WeightEntryEntity(dateMillis = now, weightKg = weight, note = note))
+            com.lifedashboard.core.health.HealthConnectWriter.writeWeight(context, id, weight, now)
             userPreferences.updateWeight(weight)
             energyTargets.recalculate()
         }
@@ -366,14 +363,7 @@ class DashboardViewModel @Inject constructor(
 
     fun addWater(ml: Int) {
         viewModelScope.launch(Dispatchers.IO) {
-            val now = System.currentTimeMillis()
-            waterIntakeDao.insert(
-                com.lifedashboard.data.local.entity.WaterIntakeEntity(
-                    dateMillis = com.lifedashboard.core.util.Today.date.value.toStartOfDayMillis(),
-                    timestampMillis = now,
-                    amountMl = ml
-                )
-            )
+            com.lifedashboard.core.water.WaterLogger.add(context, ml)
         }
     }
 

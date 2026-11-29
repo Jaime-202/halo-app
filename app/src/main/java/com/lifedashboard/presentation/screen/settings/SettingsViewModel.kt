@@ -88,6 +88,7 @@ data class SettingsState(
     val showUpcomingEvents: Boolean = true,
     val dailyReminders: Boolean = true,
     val hydrationReminder: Boolean = false,
+    val writeHealthConnect: Boolean = false,
     val inactivityAlerts: Boolean = false,
     val eveningReview: Boolean = true,
     val aiStyle: String = "CIENTIFICO",
@@ -157,6 +158,7 @@ class SettingsViewModel @Inject constructor(
                     showUpcomingEvents   = goals.showUpcomingEvents,
                     dailyReminders       = goals.dailyReminders,
                     hydrationReminder    = goals.hydrationReminder,
+                    writeHealthConnect   = goals.writeHealthConnect,
                     inactivityAlerts     = goals.inactivityAlerts,
                     eveningReview        = goals.eveningReview,
                     aiStyle              = goals.aiStyle,
@@ -234,7 +236,8 @@ class SettingsViewModel @Inject constructor(
                 weightKg = weight,
                 note = note?.takeIf { it.isNotBlank() }
             )
-            weightDao.upsert(entry)
+            val wid = weightDao.upsert(entry)
+            com.lifedashboard.core.health.HealthConnectWriter.writeWeight(context, wid, entry.weightKg, entry.dateMillis)
             val currentGoal = _state.value.primaryGoal
             val currentHeight = _state.value.heightCm
             userPreferences.updateFitnessProfile(
@@ -496,6 +499,24 @@ class SettingsViewModel @Inject constructor(
             }
             _healthDiagnostic.value = out.toString().trimEnd()
             scheduler.runHealthSyncNow()
+        }
+    }
+
+    /**
+     * Activa o desactiva guardar en Health Connect. Al activarlo, se envía también lo de los
+     * últimos 30 días (sin duplicar: cada registro lleva su identificador de Halo).
+     */
+    fun setWriteHealthConnect(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            userPreferences.updateWriteHealthConnect(enabled)
+            if (!enabled) return@launch
+            val since = System.currentTimeMillis() - 30L * 86_400_000L
+            val w = com.lifedashboard.core.health.HealthConnectWriter
+            w.writeMeals(context, database.mealDao().getMealsBetween(since, Long.MAX_VALUE))
+            weightDao.getWeightsSince(since).forEach { w.writeWeight(context, it.id, it.weightKg, it.dateMillis) }
+            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                Toast.makeText(context, "Guardando en Health Connect (incluido lo de los últimos 30 días)", Toast.LENGTH_LONG).show()
+            }
         }
     }
 

@@ -34,12 +34,14 @@ class NutritionRepository @Inject constructor(
     suspend fun insertMeal(meal: MealEntryEntity): Long {
         val id = mealDao.insertMeal(meal)
         com.lifedashboard.core.worker.WidgetUpdateWorker.updateAllWidgets(context)
+        com.lifedashboard.core.health.HealthConnectWriter.writeMeals(context, listOf(meal.copy(id = id)))
         return id
     }
 
     suspend fun insertMeals(meals: List<MealEntryEntity>): List<Long> {
         val ids = mealDao.insertMeals(meals)
         com.lifedashboard.core.worker.WidgetUpdateWorker.updateAllWidgets(context)
+        com.lifedashboard.core.health.HealthConnectWriter.writeMeals(context, meals.zip(ids) { m, id -> m.copy(id = id) })
         return ids
     }
 
@@ -49,6 +51,7 @@ class NutritionRepository @Inject constructor(
     suspend fun deleteMeal(mealId: Long) {
         mealDao.deleteMealById(mealId)
         com.lifedashboard.core.worker.WidgetUpdateWorker.updateAllWidgets(context)
+        com.lifedashboard.core.health.HealthConnectWriter.deleteMeal(context, mealId)
     }
 
     suspend fun searchFoods(query: String, category: FoodSourceCategory, includeRemote: Boolean = true): List<FoodCatalogItem> {
@@ -86,6 +89,9 @@ class NutritionRepository @Inject constructor(
     ): FoodAiResult {
         return aiService.analyzeFoodText(userDescription, mealType, existingItems)
     }
+
+    suspend fun suggestMealIdeas(remainingKcal: Int, remainingProtein: Int, mealType: String, usual: List<String>) =
+        aiService.suggestMealIdeas(remainingKcal, remainingProtein, mealType, usual)
 
     suspend fun getNutritionAdvice(
         consumedCalories: Float,

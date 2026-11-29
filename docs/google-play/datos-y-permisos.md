@@ -73,5 +73,8 @@ Al subir el AAB, Play Console pedirá justificar cada permiso de Health Connect.
 | Frecuencia cardiaca | Pulso medio y máximo de cada sesión de entrenamiento. |
 | Frecuencia cardiaca en reposo | Calcular la recuperación diaria frente a tu media personal. |
 | Variabilidad de la frecuencia cardiaca | Calcular la recuperación diaria frente a tu media personal. |
+| Escribir nutrición | Opcional: guardar en Health Connect las comidas que el usuario apunta en Halo. |
+| Escribir peso | Opcional: guardar en Health Connect los pesajes que el usuario apunta en Halo. |
+| Escribir hidratación | Opcional: guardar en Health Connect el agua que el usuario apunta en Halo. |
 
 Uso declarado: funcionalidad de la app. No se usa para publicidad, no se vende y no se transfiere salvo el resumen diario a Gemini cuando el usuario pide consejos de IA.

@@ -233,16 +233,7 @@ private fun MetricLine(label: String, value: String, progress: Float?, waterButt
 /** Botón "+250" del widget: suma un vaso de agua sin abrir la app. */
 class AddWaterAction : androidx.glance.appwidget.action.ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: androidx.glance.action.ActionParameters) {
-        val ep = EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
-        withContext(Dispatchers.IO) {
-            ep.waterIntakeDao().insert(
-                com.lifedashboard.data.local.entity.WaterIntakeEntity(
-                    dateMillis = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-                    timestampMillis = System.currentTimeMillis(),
-                    amountMl = 250,
-                )
-            )
-        }
+        withContext(Dispatchers.IO) { com.lifedashboard.core.water.WaterLogger.add(context, 250) }
         LifeDashboardWidget().updateAll(context)
         LifeDashboard2x2Widget().updateAll(context)
     }

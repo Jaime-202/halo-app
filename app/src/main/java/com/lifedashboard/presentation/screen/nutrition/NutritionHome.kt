@@ -93,6 +93,7 @@ internal class NutritionHomeActions(
     val targets: () -> Unit,
     val calculator: () -> Unit,
     val gemini: () -> Unit,
+    val ideas: (String) -> Unit = {},
 )
 
 /** Colores de cada momento del día en la barra de calorías. */
@@ -142,6 +143,8 @@ internal fun NutritionHome(
             item { RemainingCard(state) }
             val planned = state.plannedFor(state.selectedDate)
             if (planned.isNotEmpty()) item { PlannedTodayCard(planned, onLogPlanned) }
+            val left = state.targetCalories - state.totalCalories
+            if (isToday && left >= 150f) item { IdeasRow(left) { a.ideas(nowType) } }
             if (showWeek) item { WeekCard(state) }
             item { WaterRow(state, a.addWater) }
             if (isToday) {

@@ -66,7 +66,9 @@ class QuickLogViewModel @Inject constructor(
 
     fun logWeight(kg: Float) {
         viewModelScope.launch(Dispatchers.IO) {
-            weightDao.upsert(WeightEntryEntity(dateMillis = System.currentTimeMillis(), weightKg = kg))
+            val now = System.currentTimeMillis()
+            val id = weightDao.upsert(WeightEntryEntity(dateMillis = now, weightKg = kg))
+            com.lifedashboard.core.health.HealthConnectWriter.writeWeight(context, id, kg, now)
             prefs.updateWeight(kg)
             energyTargets.recalculate()
             WidgetUpdateWorker.updateAllWidgets(context)
@@ -85,15 +87,7 @@ class QuickLogViewModel @Inject constructor(
     }
 
     fun addWater(ml: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
-            waterIntakeDao.insert(
-                WaterIntakeEntity(
-                    dateMillis = com.lifedashboard.core.util.Today.date.value.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-                    timestampMillis = System.currentTimeMillis(),
-                    amountMl = ml,
-                )
-            )
-        }
+        viewModelScope.launch(Dispatchers.IO) { com.lifedashboard.core.water.WaterLogger.add(context, ml) }
     }
 }
 

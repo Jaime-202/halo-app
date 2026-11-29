@@ -149,6 +149,44 @@ fun NutritionScreen(
 
     var aiBasket by remember { mutableStateOf<List<BasketItem>>(emptyList()) }
 
+    // Dictado: lo dicho pasa a "Describir" (con Gemini o con el análisis sin conexión)
+    var voiceMealType by remember { mutableStateOf("COMIDA") }
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val text = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!text.isNullOrBlank()) {
+            viewModel.openTextAiDialog(voiceMealType)
+            viewModel.onTextAiInputChange(text)
+            viewModel.analyzeTextAiMeal()
+        }
+    }
+    val startVoice: (String) -> Unit = { type ->
+        voiceMealType = type
+        showSearchDialog = false
+        val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
+            putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Di lo que has comido y cuánto")
+        }
+        try { voiceLauncher.launch(intent) } catch (e: Exception) {
+            Toast.makeText(context, "Este móvil no tiene dictado por voz", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    state.ideasMealType?.let {
+        MealIdeasSheet(
+            state = state,
+            onAddIdea = { idea ->
+                viewModel.closeIdeas()
+                aiBasket = idea.items.map { (f, g) -> BasketItem(f, g) }
+                selectedMealTypeForAdd = it
+                showSearchDialog = true
+            },
+            onAskGemini = { viewModel.requestAiIdeas() },
+            onUseAiIdea = { idea -> viewModel.useAiIdea(idea) },
+            onDismiss = { viewModel.closeIdeas() },
+        )
+    }
+
     // Diálogo de foto y descripción con IA
     if (state.stagedBitmap != null) {
         PhotoAiDialog(
@@ -300,6 +338,7 @@ fun NutritionScreen(
             onDescribe = { type -> showSearchDialog = false; selectedMealTypeForAdd = type; viewModel.openTextAiDialog(type) },
             onDismiss = { showSearchDialog = false; aiBasket = emptyList() },
             initialBasket = aiBasket,
+            onVoice = startVoice,
             onSaveRecipe = { n, sv, items, id -> viewModel.saveRecipe(n, sv, items, id) },
             onDeleteRecipe = { viewModel.deleteRecipe(it) },
             recipeBasket = { viewModel.recipeBasket(it) },
@@ -479,6 +518,7 @@ fun NutritionScreen(
             targets = { showCustomTargetsDialog = true },
             calculator = { viewModel.setCalculatorDialogVisible(true) },
             gemini = { showApiKeyModal = true },
+            ideas = { viewModel.openIdeas(it) },
         )
     )
     }

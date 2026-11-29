@@ -159,9 +159,10 @@ class WorkManagerScheduler @Inject constructor(
         workManager.cancelUniqueWork(EveningReviewWorker.WORK_NAME)
     }
 
+    /** Aviso de agua: se comprueba cada hora y solo avisa si vas por detrás. */
     fun scheduleHydrationReminder() {
-        // Desactivado: no programar avisos de hidratación
-        cancelHydrationReminder()
+        val request = androidx.work.PeriodicWorkRequestBuilder<HydrationReminderWorker>(1, java.util.concurrent.TimeUnit.HOURS).build()
+        workManager.enqueueUniquePeriodicWork(HydrationReminderWorker.WORK_NAME, androidx.work.ExistingPeriodicWorkPolicy.KEEP, request)
     }
 
     /** Resumen semanal: el próximo domingo a las 20:00. */

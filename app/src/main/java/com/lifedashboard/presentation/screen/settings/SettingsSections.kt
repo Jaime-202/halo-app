@@ -87,6 +87,7 @@ class SettingsActions(
     val requestCalendar: () -> Unit,
     val exportCsv: () -> Unit,
     val setupAutoBackup: () -> Unit = {},
+    val enableHealthWrite: () -> Unit = {},
 )
 
 @Composable
@@ -297,6 +298,13 @@ internal fun AutoRemindersSection(state: SettingsState, viewModel: SettingsViewM
             subtitle        = "Notificación matutina con el resumen de tus metas",
             checked         = state.dailyReminders,
             onCheckedChange = { viewModel.toggleDailyReminders(it) }
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SwitchSettingItem(
+            title           = "Aviso de agua",
+            subtitle        = "Solo si vas por detrás de tu objetivo (9–21 h), con botón para sumar un vaso",
+            checked         = state.hydrationReminder,
+            onCheckedChange = { viewModel.toggleHydrationReminder(it) }
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         SwitchSettingItem(
@@ -596,6 +604,13 @@ internal fun ConnectionsSection(state: SettingsState, viewModel: SettingsViewMod
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+        SwitchSettingItem(
+            title = "Guardar en Health Connect",
+            subtitle = "Tus comidas, peso y agua de Halo también en Samsung Health y otras apps",
+            checked = state.writeHealthConnect,
+            onCheckedChange = { on -> if (on) actions.enableHealthWrite() else viewModel.setWriteHealthConnect(false) },
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         SettingsItem(
             icon      = Icons.Default.Search,
             iconColor = Ion,
