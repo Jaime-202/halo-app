@@ -20,6 +20,7 @@ class NutritionRepository @Inject constructor(
     private val mealDao: MealDao,
     private val catalogService: FoodCatalogService,
     private val aiService: FoodAiService,
+    private val planningDao: com.lifedashboard.data.local.dao.PlanningDao,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
 ) {
 
@@ -54,8 +55,19 @@ class NutritionRepository @Inject constructor(
         return catalogService.searchFoods(query, category, includeRemote)
     }
 
+    /**
+     * Código de barras: primero tus alimentos y los productos ya escaneados (funciona sin
+     * conexión), luego catálogos y Open Food Facts. Lo encontrado se guarda para la próxima vez.
+     */
     suspend fun findFoodByBarcode(barcode: String): FoodCatalogItem? {
-        return catalogService.findFoodByBarcode(barcode)
+        val code = Regex("""\b(\d{8,14})\b""").find(barcode.trim())?.value ?: barcode.trim()
+        planningDao.customFoodByBarcode(code)?.let { return with(com.lifedashboard.domain.food.Planning) { it.asFood() } }
+        planningDao.cachedProduct(code)?.let { return with(com.lifedashboard.domain.food.Planning) { it.asFood() } }
+        val found = try { catalogService.findFoodByBarcode(barcode) } catch (e: Exception) { null }
+        if (found != null && code.all { it.isDigit() }) {
+            try { planningDao.cacheProduct(com.lifedashboard.domain.food.Planning.toCache(code, found)) } catch (_: Exception) { }
+        }
+        return found
     }
 
     suspend fun analyzeFoodPhoto(

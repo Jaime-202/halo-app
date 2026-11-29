@@ -300,6 +300,11 @@ fun NutritionScreen(
             onDescribe = { type -> showSearchDialog = false; selectedMealTypeForAdd = type; viewModel.openTextAiDialog(type) },
             onDismiss = { showSearchDialog = false; aiBasket = emptyList() },
             initialBasket = aiBasket,
+            onSaveRecipe = { n, sv, items, id -> viewModel.saveRecipe(n, sv, items, id) },
+            onDeleteRecipe = { viewModel.deleteRecipe(it) },
+            recipeBasket = { viewModel.recipeBasket(it) },
+            onSaveCustomFood = { viewModel.saveCustomFood(it) },
+            onDeleteCustomFood = { viewModel.deleteCustomFood(it) },
         )
     }
 
@@ -402,8 +407,60 @@ fun NutritionScreen(
         if (result == SnackbarResult.ActionPerformed) viewModel.undo() else viewModel.consumeUndo()
     }
 
+    var section by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(NutritionSection.DIARIO) }
+    var planTarget by remember { mutableStateOf<Pair<java.time.LocalDate, String>?>(null) }
+    val tabs: @Composable () -> Unit = { SectionTabs(section) { section = it } }
+
+    planTarget?.let { (date, type) ->
+        AddFoodScreen(
+            state = state,
+            initialMealType = type,
+            onQuery = { viewModel.onSearchQueryChange(it) },
+            onCategory = { viewModel.onCategorySelect(it) },
+            onAddBasket = { items, t -> viewModel.addToPlan(items, t, date) },
+            onAddSavedMeal = { saved, t -> viewModel.addToPlan(viewModel.savedMealBasket(saved), t, date); planTarget = null },
+            onToggleFavorite = { viewModel.toggleFavorite(it) },
+            onScan = { t -> planTarget = null; launchBarcodeScanner(t) },
+            onPhoto = { t -> planTarget = null; selectedMealTypeForAdd = t; cameraLauncher.launch(null) },
+            onLabel = { planTarget = null; labelLauncher.launch(null) },
+            onDescribe = { t -> planTarget = null; viewModel.openTextAiDialog(t) },
+            onDismiss = { planTarget = null },
+            title = "Plan del " + date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d", java.util.Locale("es", "ES"))) + " ·",
+            primaryLabel = "Al plan",
+            onSaveRecipe = { n, sv, items, id -> viewModel.saveRecipe(n, sv, items, id) },
+            onDeleteRecipe = { viewModel.deleteRecipe(it) },
+            recipeBasket = { viewModel.recipeBasket(it) },
+            onSaveCustomFood = { viewModel.saveCustomFood(it) },
+            onDeleteCustomFood = { viewModel.deleteCustomFood(it) },
+        )
+    }
+
     Box(Modifier.fillMaxSize()) {
-    NutritionHome(
+    when (section) {
+        NutritionSection.PLAN -> MealPlanScreen(state, tabs, PlanActions(
+            setWeek = { viewModel.setPlanWeek(it) },
+            add = { d, t -> planTarget = d to t },
+            remove = { viewModel.deletePlanItem(it) },
+            log = { viewModel.logPlanned(it) },
+            copyNextWeek = { viewModel.copyPlanToNextWeek() },
+            makeShopping = { viewModel.generateShopping(); section = NutritionSection.COMPRA },
+        ))
+        NutritionSection.COMPRA -> ShoppingScreen(state, tabs, ShoppingActions(
+            generate = { viewModel.generateShopping() },
+            add = { viewModel.addShoppingItem(it) },
+            toggle = { viewModel.toggleShopping(it) },
+            delete = { viewModel.deleteShopping(it) },
+            clearChecked = { viewModel.clearCheckedShopping() },
+            share = { text ->
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, "Lista de la compra\n$text")
+                }
+                context.startActivity(android.content.Intent.createChooser(send, "Compartir lista"))
+            },
+        ))
+        NutritionSection.DIARIO -> NutritionHome(
+        tabs = tabs,
+        onLogPlanned = { viewModel.logPlanned(it) },
         state = state,
         a = NutritionHomeActions(
             selectDate = { viewModel.selectDate(it) },
@@ -424,6 +481,7 @@ fun NutritionScreen(
             gemini = { showApiKeyModal = true },
         )
     )
+    }
     SnackbarHost(
         snackbar,
         modifier = Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 176.dp),

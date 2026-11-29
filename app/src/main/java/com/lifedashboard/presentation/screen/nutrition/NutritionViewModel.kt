@@ -131,8 +131,23 @@ data class NutritionUiState(
     val waterTargetMl: Int = 2500,
     val weekDays: List<NutritionDay> = emptyList(),
     /** Aviso con "Deshacer" tras borrar, duplicar o copiar. */
-    val undo: UndoInfo? = null
+    val undo: UndoInfo? = null,
+    // Recetas, alimentos propios, plan y compra
+    val customFoods: List<com.lifedashboard.data.local.entity.CustomFoodEntity> = emptyList(),
+    val recipes: List<com.lifedashboard.data.local.entity.RecipeEntity> = emptyList(),
+    val planWeekStart: LocalDate = com.lifedashboard.core.util.Today.date.value.with(java.time.DayOfWeek.MONDAY),
+    val planItems: List<com.lifedashboard.data.local.entity.PlanItemEntity> = emptyList(),
+    val shopping: List<com.lifedashboard.data.local.entity.ShoppingItemEntity> = emptyList(),
 ) {
+    val fiberTarget: Float get() = com.lifedashboard.domain.food.Planning.fiberTarget(targetCalories)
+    val sugarLimit: Float get() = com.lifedashboard.domain.food.Planning.sugarLimit(targetCalories)
+
+    /** Lo planificado para el día elegido, por momento. */
+    fun plannedFor(date: LocalDate): List<com.lifedashboard.data.local.entity.PlanItemEntity> {
+        val ms = date.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        return planItems.filter { it.dateMillis == ms }
+    }
+
     /** Lo que sueles comer en ese momento del día, por frecuencia (máx. 6). */
     fun suggestionsFor(mealType: String): List<FoodCatalogItem> = recentEntries
         .filter { it.mealType == mealType && it.grams > 0f && it.brand != "Manual" }
@@ -179,6 +194,7 @@ class NutritionViewModel @Inject constructor(
     private val foodLibraryDao: com.lifedashboard.data.local.dao.FoodLibraryDao,
     private val waterIntakeDao: com.lifedashboard.data.local.dao.WaterIntakeDao,
     private val mealDao: com.lifedashboard.data.local.dao.MealDao,
+    private val planningDao: com.lifedashboard.data.local.dao.PlanningDao,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context
 ) : ViewModel() {
 
@@ -234,6 +250,11 @@ class NutritionViewModel @Inject constructor(
                 _uiState.update { it.copy(userWeightKg = latest.weightKg) }
             }
         }
+
+        planningDao.observeCustomFoods().onEach { l -> _uiState.update { it.copy(customFoods = l) } }.launchIn(viewModelScope)
+        planningDao.observeRecipes().onEach { l -> _uiState.update { it.copy(recipes = l) } }.launchIn(viewModelScope)
+        planningDao.observeShopping().onEach { l -> _uiState.update { it.copy(shopping = l) } }.launchIn(viewModelScope)
+        setPlanWeek(_uiState.value.planWeekStart)
 
         // Cargar comidas y gasto calórico de hoy
         observeMealsForDate(com.lifedashboard.core.util.Today.date.value)
@@ -312,15 +333,160 @@ class NutritionViewModel @Inject constructor(
     private suspend fun executeSearch(query: String, category: FoodSourceCategory) {
         _uiState.update { it.copy(isSearching = true) }
         // 1) Al instante: lo que ya está en el móvil (genéricos y catálogos)
-        val local = repository.searchFoods(query, category, includeRemote = false)
+        val own = ownMatches(query)
+        val local = own + repository.searchFoods(query, category, includeRemote = false)
         _uiState.update { it.copy(searchResults = local, isSearching = query.trim().length >= 2 && local.size < 12) }
         // 2) Después: productos de supermercado de Open Food Facts
         if (query.trim().length >= 2 && local.size < 12) {
-            val full = repository.searchFoods(query, category)
+            val full = own + repository.searchFoods(query, category)
             _uiState.update { it.copy(searchResults = full, isSearching = false) }
         }
     }
 
+
+    /** Tus recetas y alimentos propios que coinciden con la búsqueda (van primero). */
+    private fun ownMatches(query: String): List<FoodCatalogItem> {
+        val q = query.trim().lowercase()
+        if (q.length < 2) return emptyList()
+        val st = _uiState.value
+        return (st.recipes.map { with(com.lifedashboard.domain.food.Planning) { it.asFood() } } +
+            st.customFoods.map { with(com.lifedashboard.domain.food.Planning) { it.asFood() } })
+            .filter { it.name.lowercase().contains(q) }
+    }
+
+    // ─── Recetas y alimentos propios ─────────────────────────────────────────
+
+    fun saveRecipe(name: String, servings: Int, items: List<BasketItem>, id: Long = 0) {
+        viewModelScope.launch(Dispatchers.IO) {
+            planningDao.upsertRecipe(com.lifedashboard.domain.food.Planning.recipe(name, servings,
+                items.map { com.lifedashboard.domain.food.Ingredient(it.food, it.grams) }, id))
+            _uiState.update { it.copy(libraryMessage = "Receta \"${name.trim()}\" guardada") }
+        }
+    }
+
+    fun deleteRecipe(r: com.lifedashboard.data.local.entity.RecipeEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            planningDao.deleteRecipe(r.id)
+            offerUndo("Receta borrada") { planningDao.upsertRecipe(r) }
+        }
+    }
+
+    /** Ingredientes de una receta como cesta (para editarla). */
+    fun recipeBasket(r: com.lifedashboard.data.local.entity.RecipeEntity): List<BasketItem> =
+        com.lifedashboard.domain.food.Planning.ingredientsFromJson(r.ingredientsJson).map { BasketItem(it.food, it.grams) }
+
+    fun saveCustomFood(food: com.lifedashboard.data.local.entity.CustomFoodEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            planningDao.upsertCustomFood(food)
+            _uiState.update { it.copy(libraryMessage = "\"${food.name}\" guardado en tus alimentos") }
+        }
+    }
+
+    fun deleteCustomFood(f: com.lifedashboard.data.local.entity.CustomFoodEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            planningDao.deleteCustomFood(f.id)
+            offerUndo("Alimento borrado") { planningDao.upsertCustomFood(f) }
+        }
+    }
+
+    // ─── Plan de la semana ───────────────────────────────────────────────────
+
+    private var planJob: Job? = null
+
+    fun setPlanWeek(monday: LocalDate) {
+        _uiState.update { it.copy(planWeekStart = monday) }
+        val zone = ZoneId.systemDefault()
+        val start = monday.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = monday.plusDays(7).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+        planJob?.cancel()
+        planJob = planningDao.observePlan(start, end).onEach { l -> _uiState.update { it.copy(planItems = l) } }.launchIn(viewModelScope)
+    }
+
+    fun addToPlan(items: List<BasketItem>, mealType: String, date: LocalDate) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ms = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val list = items.map { b ->
+                val recipe = com.lifedashboard.domain.food.Planning.recipeId(b.food)?.let { planningDao.recipe(it) }
+                com.lifedashboard.domain.food.Planning.planItem(b.food, b.grams, ms, mealType, recipe)
+            }
+            planningDao.insertPlanItems(list)
+            _uiState.update { it.copy(libraryMessage = "Añadido al plan del ${date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d", java.util.Locale("es", "ES")))}") }
+        }
+    }
+
+    fun deletePlanItem(item: com.lifedashboard.data.local.entity.PlanItemEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            planningDao.deletePlanItem(item.id)
+            offerUndo("${item.name} quitado del plan") { planningDao.insertPlanItems(listOf(item.copy(id = 0))) }
+        }
+    }
+
+    /** Pasa lo planificado al diario de ese día y lo quita del plan. */
+    fun logPlanned(items: List<com.lifedashboard.data.local.entity.PlanItemEntity>) {
+        if (items.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val ids = repository.insertMeals(items.map { p ->
+                MealEntryEntity(dateMillis = p.dateMillis, mealType = p.mealType, name = p.name, brand = p.brand, grams = p.grams,
+                    calories = p.calories, protein = p.protein, carbs = p.carbs, fat = p.fat, imageUrl = p.imageUrl,
+                    fiber = p.fiber, sugar = p.sugar, salt = p.salt, createdAt = now)
+            })
+            planningDao.deletePlanItems(items.map { it.id })
+            offerUndo(if (items.size == 1) "${items[0].name} registrado" else "${items.size} alimentos registrados") {
+                ids.forEach { repository.deleteMeal(it) }
+                planningDao.insertPlanItems(items.map { it.copy(id = 0) })
+            }
+        }
+    }
+
+    /** Copia el plan de esta semana a la siguiente. */
+    fun copyPlanToNextWeek() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val src = _uiState.value.planItems
+            if (src.isEmpty()) return@launch
+            // Se recalcula cada fecha (los cambios de hora no descuadran el día)
+            val zone = ZoneId.systemDefault()
+            planningDao.insertPlanItems(src.map {
+                val d = java.time.Instant.ofEpochMilli(it.dateMillis).atZone(zone).toLocalDate().plusWeeks(1)
+                it.copy(id = 0, dateMillis = d.atStartOfDay(zone).toInstant().toEpochMilli(), createdAt = System.currentTimeMillis())
+            })
+            _uiState.update { it.copy(libraryMessage = "Plan copiado a la semana siguiente") }
+        }
+    }
+
+    // ─── Lista de la compra ──────────────────────────────────────────────────
+
+    /** Rehace la lista con lo planificado de la semana visible; conserva lo añadido a mano y lo ya tachado. */
+    fun generateShopping() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val checked = planningDao.shoppingItems().filter { it.checked && !it.manual }.map { it.name.lowercase() }.toSet()
+            planningDao.deleteGeneratedShopping()
+            val lines = com.lifedashboard.domain.food.Planning.shoppingFrom(_uiState.value.planItems)
+            planningDao.insertShopping(lines.map {
+                com.lifedashboard.data.local.entity.ShoppingItemEntity(name = it.name, detail = it.detail, grams = it.grams, checked = it.name.lowercase() in checked)
+            })
+            _uiState.update { it.copy(libraryMessage = if (lines.isEmpty()) "No hay nada planificado esta semana" else "Lista creada con ${lines.size} productos") }
+        }
+    }
+
+    fun addShoppingItem(name: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            planningDao.insertShopping(listOf(com.lifedashboard.data.local.entity.ShoppingItemEntity(name = name.trim(), manual = true)))
+        }
+    }
+
+    fun toggleShopping(item: com.lifedashboard.data.local.entity.ShoppingItemEntity) {
+        viewModelScope.launch(Dispatchers.IO) { planningDao.setChecked(item.id, !item.checked) }
+    }
+
+    fun deleteShopping(item: com.lifedashboard.data.local.entity.ShoppingItemEntity) {
+        viewModelScope.launch(Dispatchers.IO) { planningDao.deleteShopping(item.id) }
+    }
+
+    fun clearCheckedShopping() {
+        viewModelScope.launch(Dispatchers.IO) { planningDao.deleteCheckedShopping() }
+    }
 
     fun onBarcodeDetected(rawCode: String, mealType: String) {
         viewModelScope.launch {
@@ -488,6 +654,24 @@ class NutritionViewModel @Inject constructor(
     }
 
     /** Añade todos los alimentos de una comida guardada al día seleccionado. */
+    /** Una comida guardada como cesta (totales pasados a valores por 100 g). */
+    fun savedMealBasket(saved: com.lifedashboard.data.local.entity.SavedMealEntity): List<BasketItem> = try {
+        val array = org.json.JSONArray(saved.itemsJson)
+        (0 until array.length()).map { i ->
+            val o = array.getJSONObject(i)
+            val g = o.optDouble("grams", 100.0).toFloat().coerceAtLeast(1f)
+            val k = 100f / g
+            BasketItem(FoodCatalogItem(
+                id = "saved_${saved.id}_$i", name = o.optString("name"), brand = o.optString("brand"),
+                caloriesPer100g = o.optDouble("calories", 0.0).toFloat() * k, proteinPer100g = o.optDouble("protein", 0.0).toFloat() * k,
+                carbsPer100g = o.optDouble("carbs", 0.0).toFloat() * k, fatPer100g = o.optDouble("fat", 0.0).toFloat() * k,
+                fiberPer100g = o.optDouble("fiber", 0.0).toFloat() * k, sugarPer100g = o.optDouble("sugar", 0.0).toFloat() * k,
+                saltPer100g = o.optDouble("salt", 0.0).toFloat() * k, servingSizeGrams = g,
+                imageUrl = o.optString("imageUrl").takeIf { it.isNotBlank() },
+            ), g)
+        }
+    } catch (e: Exception) { emptyList() }
+
     fun addSavedMeal(saved: com.lifedashboard.data.local.entity.SavedMealEntity, mealType: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val dateMillis = _uiState.value.selectedDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()

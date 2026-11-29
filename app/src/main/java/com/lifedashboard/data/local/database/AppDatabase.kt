@@ -18,9 +18,14 @@ import com.lifedashboard.data.local.entity.*
         ReminderLogEntity::class,
         FavoriteFoodEntity::class,
         SavedMealEntity::class,
-        MoodEntryEntity::class
+        MoodEntryEntity::class,
+        CustomFoodEntity::class,
+        RecipeEntity::class,
+        PlanItemEntity::class,
+        ShoppingItemEntity::class,
+        CachedProductEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -33,4 +38,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
     abstract fun foodLibraryDao(): FoodLibraryDao
     abstract fun moodDao(): MoodDao
+    abstract fun planningDao(): PlanningDao
 }

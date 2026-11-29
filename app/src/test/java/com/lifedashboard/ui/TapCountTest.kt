@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.printToLog
 import androidx.test.core.app.ActivityScenario
@@ -87,7 +88,13 @@ class TapCountTest {
             // 1) Sugerido: un toque
             taps = 0
             tap("Añadir Kéfir natural")
-            waitFor("Desliza un alimento")
+            // La pista está al final de la lista: desplazarse hasta ella cuando exista
+            compose.waitUntil(15_000) {
+                val scrollables = compose.onAllNodes(androidx.compose.ui.test.hasScrollAction())
+                (0 until scrollables.fetchSemanticsNodes().size).any { i ->
+                    try { scrollables[i].performScrollToNode(hasText("Desliza un alimento", substring = true)); true } catch (e: Throwable) { false }
+                }
+            }
             assertTrue("Sugerido en $taps toques", taps <= 2)
             assertTrue(compose.onAllNodesWithText("Kéfir natural").fetchSemanticsNodes().isNotEmpty())
 

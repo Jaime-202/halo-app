@@ -64,6 +64,14 @@ internal fun AddFoodScreen(
     onDescribe: (String) -> Unit,
     onDismiss: () -> Unit,
     initialBasket: List<BasketItem> = emptyList(),
+    /** Texto de cabecera en lugar de "Añadir a" (por ejemplo, al planificar). */
+    title: String? = null,
+    primaryLabel: String = "Añadir",
+    onSaveRecipe: (name: String, servings: Int, items: List<BasketItem>, id: Long) -> Unit = { _, _, _, _ -> },
+    onDeleteRecipe: (com.lifedashboard.data.local.entity.RecipeEntity) -> Unit = {},
+    recipeBasket: (com.lifedashboard.data.local.entity.RecipeEntity) -> List<BasketItem> = { emptyList() },
+    onSaveCustomFood: (com.lifedashboard.data.local.entity.CustomFoodEntity) -> Unit = {},
+    onDeleteCustomFood: (com.lifedashboard.data.local.entity.CustomFoodEntity) -> Unit = {},
 ) {
     var mealType by remember { mutableStateOf(initialMealType) }
     var tab by remember { mutableStateOf(AddTab.PARA_TI) }
@@ -72,6 +80,12 @@ internal fun AddFoodScreen(
     var showBasket by remember { mutableStateOf(initialBasket.isNotEmpty()) }
     val focus = remember { FocusRequester() }
     val haptics = rememberHaloHaptics()
+    // Recetas: "recipeMode" = la cesta son los ingredientes de una receta nueva o en edición
+    var recipeMode by remember { mutableStateOf(false) }
+    var editingRecipe by remember { mutableStateOf<com.lifedashboard.data.local.entity.RecipeEntity?>(null) }
+    var showSaveRecipe by remember { mutableStateOf(false) }
+    var customDialog by remember { mutableStateOf<com.lifedashboard.data.local.entity.CustomFoodEntity?>(null) }
+    var showCustomNew by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { onQuery(""); try { focus.requestFocus() } catch (_: Exception) { } }
 
     fun key(f: FoodCatalogItem) = NutritionViewModel.foodKey(f.name, f.brand)
@@ -83,13 +97,19 @@ internal fun AddFoodScreen(
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+      Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(Obsidian).systemBarsPadding().imePadding()) {
             // Cabecera: cerrar y momento del día
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, contentDescription = "Cerrar", tint = TextHigh) }
-                Text("Añadir a", color = TextMute, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.width(8.dp))
-                MealPicker(mealType) { mealType = it }
+                if (recipeMode) {
+                    Text(if (editingRecipe != null) "Editar ${editingRecipe!!.name}" else "Ingredientes de la receta", color = TextHigh, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { recipeMode = false; editingRecipe = null; basket.clear() }) { Text("Cancelar", color = TextMute) }
+                } else {
+                    Text(title ?: "Añadir a", color = TextMute, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    Spacer(Modifier.width(8.dp))
+                    MealPicker(mealType) { mealType = it }
+                }
             }
 
             // Buscador
@@ -149,8 +169,34 @@ internal fun AddFoodScreen(
             Box(Modifier.weight(1f)) {
                 LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 100.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!searching && tab == AddTab.MIS_COMIDAS) {
-                        if (state.savedMeals.isEmpty()) item { Empty("Aún no tienes comidas guardadas. Desde el menú de Comida puedes guardar tu desayuno habitual.") }
-                        items(state.savedMeals, key = { "saved_${it.id}" }) { saved ->
+                        item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Quick(Icons.Outlined.MenuBook, "Nueva receta", Modifier.weight(1f)) {
+                                    recipeMode = true; editingRecipe = null; basket.clear(); tab = AddTab.PARA_TI
+                                }
+                                Quick(Icons.Outlined.PostAdd, "Nuevo alimento", Modifier.weight(1f)) { showCustomNew = true }
+                            }
+                        }
+                        if (recipeMode) item { Text("Busca y añade los ingredientes a la cesta con sus gramos. Al terminar, pulsa Guardar receta.", color = TextMute, style = MaterialTheme.typography.bodySmall) }
+                        if (state.recipes.isNotEmpty()) item { Text("RECETAS", color = TextMute, style = mono11, modifier = Modifier.padding(top = 6.dp)) }
+                        items(state.recipes, key = { "recipe_${it.id}" }) { r ->
+                            val food = with(com.lifedashboard.domain.food.Planning) { r.asFood() }
+                            OwnRow(Icons.Outlined.MenuBook, r.name, recipeSubtitle(r), inBasket(food),
+                                onAdd = { toggle(food) },
+                                onEdit = { editingRecipe = r; recipeMode = true; basket.clear(); basket.addAll(recipeBasket(r)); showBasket = true },
+                                onDelete = { onDeleteRecipe(r) })
+                        }
+                        if (state.customFoods.isNotEmpty()) item { Text("MIS ALIMENTOS", color = TextMute, style = mono11, modifier = Modifier.padding(top = 6.dp)) }
+                        items(state.customFoods, key = { "custom_${it.id}" }) { c ->
+                            val food = with(com.lifedashboard.domain.food.Planning) { c.asFood() }
+                            OwnRow(Icons.Outlined.Egg, c.name, customSubtitle(c), inBasket(food),
+                                onAdd = { toggle(food) }, onEdit = { customDialog = c }, onDelete = { onDeleteCustomFood(c) })
+                        }
+                        if (state.savedMeals.isNotEmpty()) item { Text("COMIDAS GUARDADAS", color = TextMute, style = mono11, modifier = Modifier.padding(top = 6.dp)) }
+                        if (state.savedMeals.isEmpty() && state.recipes.isEmpty() && state.customFoods.isEmpty()) item {
+                            Empty("Crea recetas con varios ingredientes y raciones, o alimentos con los valores de su etiqueta. Aparecerán aquí y en la búsqueda.")
+                        }
+                        if (!recipeMode) items(state.savedMeals, key = { "saved_${it.id}" }) { saved ->
                             SavedRow(saved) { onAddSavedMeal(saved, mealType) }
                         }
                     } else {
@@ -209,16 +255,44 @@ internal fun AddFoodScreen(
                                     Text("${basket.size} en la cesta", color = TextHigh, style = MaterialTheme.typography.titleSmall)
                                     Text("${basket.sumOf { it.kcal.toDouble() }.roundToInt()} kcal · ${if (showBasket) "ocultar" else "ver"}", color = TextMute, style = MaterialTheme.typography.labelSmall)
                                 }
+                                if (!recipeMode && basket.size >= 2) {
+                                    TextButton(onClick = { showSaveRecipe = true }) { Text("Como receta", color = Ion) }
+                                }
                                 Button(
-                                    onClick = { haptics.confirm(); onAddBasket(basket.toList(), mealType); onDismiss() },
+                                    onClick = {
+                                        if (recipeMode) showSaveRecipe = true
+                                        else { haptics.confirm(); onAddBasket(basket.toList(), mealType); onDismiss() }
+                                    },
                                     colors = ButtonDefaults.buttonColors(containerColor = Ion, contentColor = OnAccent), shape = RoundedCornerShape(14.dp),
-                                ) { Text("Añadir") }
+                                ) { Text(if (recipeMode) "Guardar receta" else primaryLabel) }
                             }
                         }
                     }
                 }
             }
         }
+        if (showSaveRecipe) {
+            SaveRecipeDialog(
+                initialName = editingRecipe?.name ?: "",
+                initialServings = editingRecipe?.servings ?: 1,
+                totalKcal = basket.sumOf { it.kcal.toDouble() }.toFloat(),
+                onSave = { name, servings ->
+                    haptics.success()
+                    onSaveRecipe(name, servings, basket.toList(), editingRecipe?.id ?: 0)
+                    showSaveRecipe = false
+                    if (recipeMode) { recipeMode = false; editingRecipe = null; basket.clear(); tab = AddTab.MIS_COMIDAS }
+                },
+                onDismiss = { showSaveRecipe = false },
+            )
+        }
+        if (showCustomNew || customDialog != null) {
+            CustomFoodDialog(
+                initial = customDialog,
+                onSave = { onSaveCustomFood(it); showCustomNew = false; customDialog = null },
+                onDismiss = { showCustomNew = false; customDialog = null },
+            )
+        }
+      }
     }
 
     detail?.let { food ->

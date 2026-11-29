@@ -66,4 +66,14 @@ class DatabaseMigrationTest {
         val db = helper.runMigrationsAndValidate(name, current(), true, *DatabaseModule.ALL_MIGRATIONS.filter { it.startVersion >= 9 }.toTypedArray())
         db.query("SELECT COUNT(*) FROM meals").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
     }
+
+    @Test fun desdeV13ConComidasYRecordatorios() {
+        helper.createDatabase(name, 13).apply {
+            execSQL("INSERT INTO meals (dateMillis, mealType, name, brand, grams, calories, protein, carbs, fat, notes, imageUrl, fiber, sugar, salt, createdAt) VALUES (1, 'CENA', 'Tortilla', '', 150.0, 250.0, 15.0, 5.0, 18.0, '', NULL, 0, 0, 0, 1)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, current(), true, *DatabaseModule.ALL_MIGRATIONS.filter { it.startVersion >= 13 }.toTypedArray())
+        db.query("SELECT name FROM meals").use { c -> c.moveToFirst(); assertEquals("Tortilla", c.getString(0)) }
+        db.query("SELECT COUNT(*) FROM recipes").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
+    }
 }

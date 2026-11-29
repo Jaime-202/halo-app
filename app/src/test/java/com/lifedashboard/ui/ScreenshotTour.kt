@@ -5,6 +5,10 @@ import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -129,7 +133,28 @@ class ScreenshotTour {
             compose.onAllNodes(hasText("Leche semidesnatada", substring = true)).let { it[it.fetchSemanticsNodes().size - 1] }.performClick(); shot("02f-ficha")
             compose.onNodeWithText("Añadir a la cesta").performClick()
             compose.waitForIdle()
+            // Receta desde la cesta
+            compose.onNodeWithText("Como receta").performClick()
+            compose.onAllNodes(hasSetTextAction()).onLast().performTextInput("Desayuno de avena")
+            shot("02g-receta")
+            compose.onNodeWithText("Guardar").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Mis comidas").performClick(); shot("02h-mis-comidas")
             compose.onNodeWithContentDescription("Cerrar").performClick()
+            // Plan de la semana y lista de la compra
+            compose.onRoot().performTouchInput { swipeDown(startY = top + 200f, endY = bottom * 0.9f, durationMillis = 300) }
+            compose.onRoot().performTouchInput { swipeDown(startY = top + 200f, endY = bottom * 0.9f, durationMillis = 300) }
+            compose.onNodeWithText("Plan").performClick(); shot("02i-plan")
+            compose.onNodeWithContentDescription("Añadir al plan del ${LocalDate.now().dayOfMonth}").performClick()
+            compose.onAllNodes(hasText("Desayuno")).onLast().performClick()
+            compose.onNodeWithText("Mis comidas").performClick()
+            compose.onNodeWithText("Desayuno de avena").performClick()
+            compose.onNodeWithText("Al plan").performClick()
+            compose.waitForIdle(); shot("02j-plan-dia")
+            compose.onNodeWithText("Compra").performClick()
+            compose.onNodeWithText("Crear desde el plan").performClick()
+            waitFor("Copos de avena"); shot("02k-compra")
+            compose.onNodeWithText("Diario").performClick()
             compose.onNodeWithContentDescription("Calendario").performClick(); shot("03-calendario-mes")
             compose.onNodeWithText("Año").performClick(); shot("04-calendario-ano")
             compose.onNodeWithText("Semana").performClick(); shot("05-calendario-semana")

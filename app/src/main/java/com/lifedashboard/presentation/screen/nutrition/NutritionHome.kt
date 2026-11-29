@@ -121,7 +121,12 @@ internal fun mealTime(m: MealEntryEntity): LocalTime {
  * ordenado por horas. Registrar está siempre a un toque en la barra inferior.
  */
 @Composable
-internal fun NutritionHome(state: NutritionUiState, a: NutritionHomeActions) {
+internal fun NutritionHome(
+    state: NutritionUiState,
+    a: NutritionHomeActions,
+    tabs: @Composable () -> Unit = {},
+    onLogPlanned: (List<com.lifedashboard.data.local.entity.PlanItemEntity>) -> Unit = {},
+) {
     var showWeek by remember { mutableStateOf(false) }
     val isToday = state.selectedDate == com.lifedashboard.core.util.Today.date.value
     val nowType = defaultMealTypeForNow()
@@ -132,8 +137,11 @@ internal fun NutritionHome(state: NutritionUiState, a: NutritionHomeActions) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item { HomeHeader(state, showWeek, { showWeek = !showWeek }, a) }
+            item { tabs() }
             item { DayStrip(state.selectedDate, a.selectDate) }
             item { RemainingCard(state) }
+            val planned = state.plannedFor(state.selectedDate)
+            if (planned.isNotEmpty()) item { PlannedTodayCard(planned, onLogPlanned) }
             if (showWeek) item { WeekCard(state) }
             item { WaterRow(state, a.addWater) }
             if (isToday) {
@@ -304,11 +312,35 @@ private fun RemainingCard(state: NutritionUiState) {
             MacroMini("Hidratos", state.totalCarbs, state.targetCarbs, MacroColors.carbs, Modifier.weight(1f))
             MacroMini("Grasa", state.totalFat, state.targetFat, MacroColors.fat, Modifier.weight(1f))
         }
+        // Fibra (mínimo), azúcares y sal (máximos)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            MicroMini("Fibra", state.totalFiber, state.fiberTarget, isMinimum = true, Modifier.weight(1f))
+            MicroMini("Azúcares", state.totalSugar, state.sugarLimit, isMinimum = false, Modifier.weight(1f))
+            MicroMini("Sal", state.totalSalt, com.lifedashboard.domain.food.Planning.SALT_LIMIT, isMinimum = false, Modifier.weight(1f), decimals = true)
+        }
         Text(
             "${state.totalCalories.safe().roundToInt()} de ${state.targetCalories.roundToInt()} kcal" +
                 if (state.activeBurnedCalories > 0f) " · ${state.activeBurnedCalories.roundToInt()} kcal en movimiento" else "",
             color = TextDim, style = MaterialTheme.typography.labelSmall,
         )
+    }
+}
+
+/** Fibra: llegar al mínimo es bueno. Azúcares y sal: pasarse del máximo se marca en naranja. */
+@Composable
+private fun MicroMini(label: String, value: Float, target: Float, isMinimum: Boolean, modifier: Modifier, decimals: Boolean = false) {
+    val v = value.safe()
+    val over = !isMinimum && v > target
+    val color = when { isMinimum && v >= target -> Ion; isMinimum -> Flux; over -> Ember; else -> TextMute }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text((if (isMinimum) label else "$label máx.").uppercase(), color = TextMute, style = mono11, maxLines = 1)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(if (decimals) "%.1f".format(es, v) else "${v.roundToInt()}", color = if (over) Ember else TextHigh, style = MaterialTheme.typography.bodyMedium)
+            Text("/${if (decimals) "%.0f".format(es, target) else target.roundToInt().toString()} g", color = TextMute, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(bottom = 1.dp))
+        }
+        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Line)) {
+            Box(Modifier.fillMaxWidth(if (target > 0) (v / target).coerceIn(0f, 1f) else 0f).fillMaxHeight().background(color))
+        }
     }
 }
 
