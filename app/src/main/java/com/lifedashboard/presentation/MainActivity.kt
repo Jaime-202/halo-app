@@ -83,7 +83,13 @@ class MainActivity : ComponentActivity() {
             LifeDashboardTheme(themeMode = themeMode) {
                 CrashNoticeDialog()
                 val loaded = goals
+                // Health Connect y Android abren la app para enseñar la política de privacidad
+                val policyOnly = intent?.action in setOf(
+                    "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE",
+                    "android.intent.action.VIEW_PERMISSION_USAGE",
+                )
                 when {
+                    policyOnly -> com.lifedashboard.presentation.screen.privacy.PrivacyScreen(onBack = { finish() })
                     loaded == null -> Box(Modifier.fillMaxSize().background(Obsidian))
                     !loaded.onboardingCompleted ->
                         com.lifedashboard.presentation.screen.onboarding.OnboardingScreen()

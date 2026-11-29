@@ -37,7 +37,7 @@ data class DashboardReminderItem(
 )
 
 data class DashboardUiState(
-    val userName: String = "Jaime",
+    val userName: String = "",
     val todaySteps: Int = 0,
     val todaySleepHours: Float = 0f,
     val todayCalories: Float = 0f,

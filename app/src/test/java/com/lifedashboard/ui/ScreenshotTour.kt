@@ -79,7 +79,7 @@ class ScreenshotTour {
         db.close()
         runBlocking {
             val p = UserPreferencesRepository(context)
-            p.updateEnergyProfile("Jaime", "HOMBRE", 30, 178, 78f, "MODERADO", "PERDER_RAPIDO")
+            p.updateEnergyProfile("Alex", "HOMBRE", 30, 178, 78f, "MODERADO", "PERDER_RAPIDO")
             p.updateCalorieAndMacroTargets(2210f, 155f, 240f, 62f)
             p.updateThemeMode(theme)
             p.setOnboardingCompleted(true)

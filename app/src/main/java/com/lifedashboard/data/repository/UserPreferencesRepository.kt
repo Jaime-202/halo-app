@@ -20,7 +20,7 @@ data class UserGoals(
     val activeCaloriesTarget: Float = 500f, // Meta de calorías activas quemadas (diario / ejercicio)
     val workoutDaysTarget: Int = 4,
     val workoutMinutesTarget: Int = 180,
-    val userName: String = "Jaime",
+    val userName: String = "",
     val fitnessLevel: String = "INTERMEDIO",       // "PRINCIPIANTE" | "INTERMEDIO" | "AVANZADO" | "ATLETA"
     val primaryGoal: String = "SALUD_GENERAL",     // "GRASA" | "MUSCULO" | "CARDIO" | "SALUD_GENERAL"
     val weightKg: Float = 75.0f,
@@ -118,7 +118,7 @@ class UserPreferencesRepository @Inject constructor(
                 activeCaloriesTarget = prefs[Keys.ACTIVE_CALORIES_TARGET] ?: 500f,
                 workoutDaysTarget    = prefs[Keys.WORKOUT_DAYS_TARGET] ?: 4,
                 workoutMinutesTarget = prefs[Keys.WORKOUT_MINUTES_TARGET] ?: 180,
-                userName             = prefs[Keys.USER_NAME] ?: "Jaime",
+                userName             = prefs[Keys.USER_NAME] ?: "",
                 fitnessLevel         = prefs[Keys.FITNESS_LEVEL] ?: "INTERMEDIO",
                 primaryGoal          = prefs[Keys.PRIMARY_GOAL] ?: "SALUD_GENERAL",
                 weightKg             = prefs[Keys.WEIGHT_KG] ?: 75.0f,
@@ -342,6 +342,11 @@ class UserPreferencesRepository @Inject constructor(
         context.dataStore.edit { prefs ->
             prefs[Keys.WATER_TARGET_ML] = targetMl
         }
+    }
+
+    /** Borra todos los ajustes y el perfil (la app vuelve a la bienvenida). */
+    suspend fun clearAll() {
+        context.dataStore.edit { it.clear() }
     }
 
     suspend fun resetToDefaults() {

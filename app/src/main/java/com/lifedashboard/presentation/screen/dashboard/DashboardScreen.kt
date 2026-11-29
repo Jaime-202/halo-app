@@ -126,7 +126,7 @@ fun DashboardContent(
             hour < 20 -> "Buenas tardes"
             else      -> "Buenas noches"
         }
-        "$timeGreeting, ${state.userName}"
+        if (state.userName.isBlank()) timeGreeting else "$timeGreeting, ${state.userName}"
     }
 
     // Tirar hacia abajo para sincronizar con Health Connect

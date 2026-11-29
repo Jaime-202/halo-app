@@ -140,7 +140,7 @@ internal fun EnhancedUserProfileCard(
                             )
                     ) {
                         Text(
-                            text       = userName.firstOrNull()?.uppercase() ?: "J",
+                            text       = userName.firstOrNull()?.uppercase() ?: "H",
                             fontSize   = 18.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color      = White

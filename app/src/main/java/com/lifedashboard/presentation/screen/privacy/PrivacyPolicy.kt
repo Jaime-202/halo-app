@@ -1,0 +1,18 @@
+package com.lifedashboard.presentation.screen.privacy
+
+/** Texto de la política de privacidad (igual que docs/privacidad.md). */
+internal object PrivacyPolicy {
+    const val UPDATED = "29 de noviembre de 2026"
+    const val URL = "https://github.com/Jaime-202/halo-app/blob/main/docs/privacidad.md"
+    val sections: List<Pair<String, String>> = listOf(
+        "Resumen" to "Halo funciona sin cuentas ni servidores propios. Todo lo que registras se guarda solo en tu móvil. No hay publicidad, ni analítica, ni venta de datos.",
+        "Qué datos maneja Halo" to "• Tu perfil: nombre, sexo, edad, altura, peso y objetivos.\n• Lo que registras: comidas, agua, peso, ánimo y energía, y recordatorios.\n• De Health Connect, si das permiso: pasos, distancia, calorías activas y totales, metabolismo basal, sueño, sesiones de ejercicio, pulso, pulso en reposo y variabilidad cardiaca. Halo solo lee estos datos; no escribe en Health Connect.\n• Del calendario, si das permiso: los eventos del día, solo para mostrarlos en la app.",
+        "Dónde se guardan" to "En la base de datos privada de la app, en tu móvil. Las copias de seguridad que crees tú (manuales o automáticas) van cifradas con la contraseña que elijas y se guardan donde tú indiques. La copia automática de Android solo se activa si va cifrada de extremo a extremo con el bloqueo de pantalla, de modo que Google no puede leerla. La clave de Gemini se guarda cifrada con el almacén seguro del móvil.",
+        "Qué sale del móvil y a quién" to "• Open Food Facts (openfoodfacts.org): el texto que buscas y los códigos de barras que escaneas, para encontrar productos. No se envía ningún dato personal.\n• Imágenes de alimentos (images.openfoodfacts.org, images.unsplash.com): solo se descargan imágenes.\n• Google Gemini, solo si activas las funciones de IA con tu propia clave: las fotos y descripciones de comidas que decidas analizar y, para los consejos, un resumen de tu día (calorías y macros consumidas, calorías activas, pasos, sueño y tu objetivo). Se envían a Google a través de la API de Gemini con tu clave y se rigen por las condiciones de Google. Si no configuras una clave, no se envía nada a Gemini.\nNo se envía nada más a ningún otro servicio.",
+        "Uso de los datos de Health Connect" to "Los datos de Health Connect se usan únicamente para mostrarte tus métricas y calcular tu balance, objetivos y puntuaciones dentro de la app. No se usan para publicidad, no se venden y no se comparten con terceros, salvo el resumen diario descrito arriba cuando tú usas los consejos de IA. El uso de la información recibida de Health Connect cumple la política de permisos de Health Connect, incluidos los requisitos de uso limitado.",
+        "Permisos" to "• Health Connect: leer tus datos de actividad, sueño y corazón.\n• Calendario: leer tus eventos.\n• Notificaciones: recordatorios y resúmenes.\n• Internet: búsqueda de alimentos e IA.\n• Inicio del sistema: volver a programar los recordatorios tras reiniciar el móvil.\nPuedes retirar cualquier permiso en los ajustes de Android o de Health Connect.",
+        "Borrar tus datos" to "En Ajustes → Datos → Borrar todos mis datos se elimina todo lo que Halo guarda en el móvil. Desinstalar la app también lo borra. Las copias de seguridad que hayas guardado fuera de la app tendrás que borrarlas tú.",
+        "Menores" to "Halo no está dirigida a menores de 16 años.",
+        "Cambios y contacto" to "Si esta política cambia, se actualizará la fecha de arriba y el texto dentro de la app. Para cualquier duda, abre una incidencia en github.com/Jaime-202/halo-app."
+    )
+}

@@ -77,7 +77,7 @@ enum class ThemeMode { OSCURO, CLARO, SISTEMA, AMOLED, MIDNIGHT }
 // ─── ViewModel ────────────────────────────────────────────────────────────────
 
 data class SettingsState(
-    val userName: String = "Jaime",
+    val userName: String = "",
     val fitnessLevel: String = "INTERMEDIO",
     val primaryGoal: String = "SALUD_GENERAL",
     val weightKg: Float = 75.0f,
@@ -126,6 +126,7 @@ class SettingsViewModel @Inject constructor(
     private val foodAiService: com.lifedashboard.data.remote.food.FoodAiService,
     private val energyTargets: com.lifedashboard.data.repository.EnergyTargetsManager,
     private val backupManager: com.lifedashboard.data.backup.BackupManager,
+    private val database: com.lifedashboard.data.local.database.AppDatabase,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: Context
 ) : ViewModel() {
     private val _state = MutableStateFlow(SettingsState())
@@ -577,6 +578,22 @@ class SettingsViewModel @Inject constructor(
         c.disable()
         com.lifedashboard.core.worker.AutoBackupWorker.cancel(context)
         refreshAutoBackup()
+    }
+
+    /** Borra la base de datos, los ajustes y la copia automática, y reinicia la app. */
+    fun wipeAllData() {
+        viewModelScope.launch(Dispatchers.IO) {
+            disableAutoBackup()
+            androidx.work.WorkManager.getInstance(context).cancelAllWork()
+            database.clearAllTables()
+            userPreferences.clearAll()
+            com.lifedashboard.core.crash.CrashReporter.clear(context)
+            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                Toast.makeText(context, "Datos borrados. Reiniciando Halo…", Toast.LENGTH_SHORT).show()
+            }
+            kotlinx.coroutines.delay(800)
+            backupManager.restartApp()
+        }
     }
 
     fun restoreBackup(uri: android.net.Uri, password: String) {

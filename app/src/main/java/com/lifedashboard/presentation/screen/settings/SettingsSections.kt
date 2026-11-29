@@ -798,6 +798,40 @@ internal fun DataSection(state: SettingsState, viewModel: SettingsViewModel, act
             }
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        var showPolicy by remember { mutableStateOf(false) }
+        SettingsItem(
+            icon      = Icons.Default.Shield,
+            iconColor = Flux,
+            title     = "Política de privacidad",
+            subtitle  = "Qué guarda Halo y qué sale del móvil",
+            trailing  = { TextButton(onClick = { showPolicy = true }) { Text("Ver", color = Ion, style = MaterialTheme.typography.labelLarge) } }
+        )
+        if (showPolicy) {
+            androidx.compose.ui.window.Dialog(
+                onDismissRequest = { showPolicy = false },
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+            ) { com.lifedashboard.presentation.screen.privacy.PrivacyScreen(onBack = { showPolicy = false }) }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        var confirmWipe by remember { mutableStateOf(false) }
+        SettingsItem(
+            icon      = Icons.Default.DeleteForever,
+            iconColor = Rose400,
+            title     = "Borrar todos mis datos",
+            subtitle  = "Comidas, peso, salud, recordatorios y ajustes de este móvil",
+            trailing  = { TextButton(onClick = { confirmWipe = true }) { Text("Borrar", color = Rose400, style = MaterialTheme.typography.labelLarge) } }
+        )
+        if (confirmWipe) {
+            AlertDialog(
+                onDismissRequest = { confirmWipe = false },
+                containerColor = Panel,
+                title = { Text("¿Borrar todos tus datos?", color = TextHigh) },
+                text = { Text("Se eliminará todo lo que Halo guarda en este móvil y la app volverá a empezar. No se puede deshacer. Las copias que tengas guardadas fuera de la app no se tocan.", color = TextMute) },
+                confirmButton = { TextButton(onClick = { confirmWipe = false; viewModel.wipeAllData() }) { Text("Borrar todo", color = Rose400) } },
+                dismissButton = { TextButton(onClick = { confirmWipe = false }) { Text("Cancelar", color = TextMute) } },
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         SettingsItem(
             icon      = Icons.Default.CleaningServices,
             iconColor = Amber400,

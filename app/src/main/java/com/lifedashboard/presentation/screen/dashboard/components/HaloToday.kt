@@ -124,7 +124,7 @@ fun HaloTodayHeader(userName: String, onProfile: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(date, color = TextMute, style = mono11)
             Spacer(Modifier.height(2.dp))
-            Text("$greeting, $userName", color = TextHigh, style = MaterialTheme.typography.titleLarge)
+            Text(if (userName.isBlank()) greeting else "$greeting, $userName", color = TextHigh, style = MaterialTheme.typography.titleLarge)
         }
         Box(
             modifier = Modifier
