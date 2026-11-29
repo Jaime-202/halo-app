@@ -77,7 +77,7 @@ class QuickLogViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             moodDao.upsert(
                 com.lifedashboard.data.local.entity.MoodEntryEntity(
-                    dateMillis = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                    dateMillis = com.lifedashboard.core.util.Today.date.value.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
                     mood = mood, energy = energy,
                 )
             )
@@ -88,7 +88,7 @@ class QuickLogViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             waterIntakeDao.insert(
                 WaterIntakeEntity(
-                    dateMillis = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                    dateMillis = com.lifedashboard.core.util.Today.date.value.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
                     timestampMillis = System.currentTimeMillis(),
                     amountMl = ml,
                 )

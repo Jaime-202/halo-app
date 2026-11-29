@@ -154,6 +154,12 @@ object DatabaseModule {
         }
     }
 
+    /** Todas las migraciones, en orden. Las pruebas comprueban que llegan a la versión actual. */
+    val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+        MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
+        MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+    )
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
@@ -162,8 +168,11 @@ object DatabaseModule {
             AppDatabase::class.java,
             "life_dashboard.db"
         )
-            .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
-            .fallbackToDestructiveMigration()
+            .addMigrations(*ALL_MIGRATIONS)
+            // Solo se borra si la base de datos es de antes de la v4 (no hay camino de
+            // migración). Nunca en silencio para versiones posteriores: si faltara una
+            // migración, las pruebas lo detectan antes de publicar.
+            .fallbackToDestructiveMigrationFrom(1, 2, 3)
             .fallbackToDestructiveMigrationOnDowngrade()
             .build()
 

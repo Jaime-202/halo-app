@@ -21,7 +21,7 @@ import com.lifedashboard.data.local.entity.*
         MoodEntryEntity::class
     ],
     version = 13,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun healthDao(): HealthDao

@@ -23,8 +23,8 @@ android {
         applicationId = "com.lifedashboard"
         minSdk = 28          // Health Connect requiere API 28+
         targetSdk = 35
-        versionCode = 3
-        versionName = "2.0.2"
+        versionCode = 4
+        versionName = "2.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -76,6 +76,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Los esquemas exportados se ven en las pruebas (solo en la versión de depuración)
+    sourceSets.getByName("debug").assets.srcDir("$projectDir/schemas")
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.isReturnDefaultValues = true
@@ -97,6 +100,11 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+}
+
+ksp {
+    // Esquemas de la base de datos por versión (se guardan en git para probar migraciones)
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {
@@ -132,6 +140,7 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+    testImplementation("androidx.room:room-testing:2.6.1")
 
     // ─── WorkManager ────────────────────────────────────────────────
     implementation(libs.androidx.work.runtime.ktx)

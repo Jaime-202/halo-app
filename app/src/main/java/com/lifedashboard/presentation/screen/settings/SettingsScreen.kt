@@ -87,6 +87,9 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     val restoreBackupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) viewModel.restoreBackup(uri, pendingPassword); pendingPassword = "" }
+    val autoBackupFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri -> if (uri != null) viewModel.enableAutoBackup(uri, pendingPassword); pendingPassword = "" }
     val exportCsvLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
     ) { uri -> if (uri != null) viewModel.exportCsv(uri) }
@@ -139,6 +142,7 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
             connectHealth = { healthPermissionLauncher.launch(healthPermissions) },
             requestCalendar = { calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR) },
             exportCsv = { exportCsvLauncher.launch(viewModel.csvFileName()) },
+            setupAutoBackup = { backupPasswordMode = "AUTO" },
         )
     }
 
@@ -148,13 +152,16 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
 
     backupPasswordMode?.let { mode ->
         BackupPasswordDialog(
-            creating  = mode == "CREAR",
+            creating  = mode == "CREAR" || mode == "AUTO",
             onDismiss = { backupPasswordMode = null },
             onConfirm = { password ->
                 pendingPassword = password
                 backupPasswordMode = null
-                if (mode == "CREAR") createBackupLauncher.launch(viewModel.backupFileName())
-                else restoreBackupLauncher.launch(arrayOf("*/*"))
+                when (mode) {
+                    "CREAR" -> createBackupLauncher.launch(viewModel.backupFileName())
+                    "AUTO" -> autoBackupFolderLauncher.launch(null)
+                    else -> restoreBackupLauncher.launch(arrayOf("*/*"))
+                }
             }
         )
     }

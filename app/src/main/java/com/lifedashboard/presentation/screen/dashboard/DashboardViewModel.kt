@@ -54,7 +54,7 @@ data class DashboardUiState(
     val upcomingEvents: List<CalendarEvent> = emptyList(),
     val aiInsight: String? = null,
     val isAiLoading: Boolean = false,
-    val selectedDate: LocalDate = LocalDate.now(),
+    val selectedDate: LocalDate = com.lifedashboard.core.util.Today.date.value,
     val isDataLoading: Boolean = true,
     val showHeroRings: Boolean = true,
     val showAiInsight: Boolean = true,
@@ -105,10 +105,21 @@ class DashboardViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
+    private var todayHealthJob: kotlinx.coroutines.Job? = null
+    private var todayMealsJob: kotlinx.coroutines.Job? = null
+
     init {
         observeUserGoals()
-        observeTodayHealth()
-        observeTodayMeals()
+        // Se vuelve a suscribir cada vez que cambia el día (medianoche con la app abierta)
+        var previous: LocalDate? = null
+        com.lifedashboard.core.util.Today.date.onEach { day ->
+            todayHealthJob?.cancel(); todayMealsJob?.cancel()
+            todayHealthJob = observeTodayHealth()
+            todayMealsJob = observeTodayMeals()
+            val prev = previous
+            if (prev != null) _uiState.update { if (it.selectedDate == prev) it.copy(selectedDate = day) else it }
+            previous = day
+        }.launchIn(viewModelScope)
         observeWeights()
         observeCalendar()
         observeReminders()
@@ -151,8 +162,8 @@ class DashboardViewModel @Inject constructor(
             .launchIn(viewModelScope)
     }
 
-    private fun observeTodayMeals() {
-        val today = LocalDate.now()
+    private fun observeTodayMeals(): kotlinx.coroutines.Job {
+        val today = com.lifedashboard.core.util.Today.date.value
         val todayMillis = today.toStartOfDayMillis()
         val tomorrowMillis = today.plusDays(1).toStartOfDayMillis()
 
@@ -168,6 +179,7 @@ class DashboardViewModel @Inject constructor(
                 }
             }
             .launchIn(viewModelScope)
+            .let { return it }
     }
 
     private fun observeWeights() {
@@ -183,8 +195,8 @@ class DashboardViewModel @Inject constructor(
             .launchIn(viewModelScope)
     }
 
-    private fun observeTodayHealth() {
-        val today = LocalDate.now()
+    private fun observeTodayHealth(): kotlinx.coroutines.Job {
+        val today = com.lifedashboard.core.util.Today.date.value
         val todayMillis = today.toStartOfDayMillis()
         val tomorrowMillis = today.plusDays(1).toStartOfDayMillis()
 
@@ -260,6 +272,7 @@ class DashboardViewModel @Inject constructor(
         waterIntakeDao.getTotalForDay(todayMillis)
             .onEach { total -> _uiState.update { it.copy(todayWaterMl = total ?: 0) } }
             .launchIn(viewModelScope)
+            .let { return it }
     }
 
     private fun observeCalendar() {
@@ -356,7 +369,7 @@ class DashboardViewModel @Inject constructor(
             val now = System.currentTimeMillis()
             waterIntakeDao.insert(
                 com.lifedashboard.data.local.entity.WaterIntakeEntity(
-                    dateMillis = LocalDate.now().toStartOfDayMillis(),
+                    dateMillis = com.lifedashboard.core.util.Today.date.value.toStartOfDayMillis(),
                     timestampMillis = now,
                     amountMl = ml
                 )
@@ -378,7 +391,7 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             moodDao.upsert(
                 com.lifedashboard.data.local.entity.MoodEntryEntity(
-                    dateMillis = LocalDate.now().toStartOfDayMillis(), mood = mood, energy = energy
+                    dateMillis = com.lifedashboard.core.util.Today.date.value.toStartOfDayMillis(), mood = mood, energy = energy
                 )
             )
         }

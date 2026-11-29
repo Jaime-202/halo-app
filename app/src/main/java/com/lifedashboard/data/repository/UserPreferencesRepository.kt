@@ -133,7 +133,7 @@ class UserPreferencesRepository @Inject constructor(
                 aiStyle              = prefs[Keys.AI_STYLE] ?: "CIENTIFICO",
                 syncFrequency        = prefs[Keys.SYNC_FREQUENCY] ?: "30_MIN",
                 themeMode            = prefs[Keys.THEME_MODE] ?: "OSCURO",
-                geminiApiKey         = prefs[Keys.GEMINI_API_KEY] ?: "",
+                geminiApiKey         = com.lifedashboard.core.security.SecretBox.decrypt(prefs[Keys.GEMINI_API_KEY] ?: ""),
                 geminiModel          = prefs[Keys.GEMINI_MODEL]?.takeIf { it.isNotBlank() } ?: "gemini-3.8-flash",
                 bedtimeReminderEnabled = prefs[Keys.BEDTIME_REMINDER] ?: false,
                 wakeUpHour           = prefs[Keys.WAKE_UP_HOUR] ?: 8,
@@ -239,8 +239,18 @@ class UserPreferencesRepository @Inject constructor(
         context.dataStore.edit { prefs -> prefs[Keys.THEME_MODE] = mode }
     }
 
+    /** Cifra la clave de Gemini si quedó guardada en claro por una versión anterior. */
+    suspend fun encryptStoredSecrets() {
+        context.dataStore.edit { prefs ->
+            val v = prefs[Keys.GEMINI_API_KEY] ?: return@edit
+            if (v.isNotEmpty() && !com.lifedashboard.core.security.SecretBox.isEncrypted(v)) {
+                prefs[Keys.GEMINI_API_KEY] = com.lifedashboard.core.security.SecretBox.encrypt(v)
+            }
+        }
+    }
+
     suspend fun updateGeminiApiKey(apiKey: String) {
-        context.dataStore.edit { prefs -> prefs[Keys.GEMINI_API_KEY] = apiKey.trim() }
+        context.dataStore.edit { prefs -> prefs[Keys.GEMINI_API_KEY] = com.lifedashboard.core.security.SecretBox.encrypt(apiKey.trim()) }
     }
 
     suspend fun updateGeminiModel(model: String) {

@@ -57,7 +57,7 @@ data class BasketItem(val food: FoodCatalogItem, val grams: Float) {
 }
 
 data class NutritionUiState(
-    val selectedDate: LocalDate = LocalDate.now(),
+    val selectedDate: LocalDate = com.lifedashboard.core.util.Today.date.value,
     val meals: List<MealEntryEntity> = emptyList(),
     val targetCalories: Float = 2200f,
     val targetProtein: Float = 140f,
@@ -236,8 +236,16 @@ class NutritionViewModel @Inject constructor(
         }
 
         // Cargar comidas y gasto calórico de hoy
-        observeMealsForDate(LocalDate.now())
-        loadHealthDataForDate(LocalDate.now())
+        observeMealsForDate(com.lifedashboard.core.util.Today.date.value)
+        loadHealthDataForDate(com.lifedashboard.core.util.Today.date.value)
+        // A medianoche, si estabas viendo "hoy", pasa al nuevo día (las comidas no van al anterior)
+        viewModelScope.launch {
+            var previous = com.lifedashboard.core.util.Today.date.value
+            com.lifedashboard.core.util.Today.date.collect { day ->
+                if (day != previous && _uiState.value.selectedDate == previous) selectDate(day)
+                previous = day
+            }
+        }
 
         // Cargar catálogo inicial
         viewModelScope.launch {
@@ -708,7 +716,7 @@ class NutritionViewModel @Inject constructor(
         viewModelScope.launch {
             userPreferences.userGoals.collect { g -> _uiState.update { it.copy(waterTargetMl = g.waterTargetMl) } }
         }
-        observeDayExtras(LocalDate.now())
+        observeDayExtras(com.lifedashboard.core.util.Today.date.value)
     }
 
     fun deleteMeal(mealId: Long) {

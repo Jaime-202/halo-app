@@ -123,7 +123,7 @@ internal fun mealTime(m: MealEntryEntity): LocalTime {
 @Composable
 internal fun NutritionHome(state: NutritionUiState, a: NutritionHomeActions) {
     var showWeek by remember { mutableStateOf(false) }
-    val isToday = state.selectedDate == LocalDate.now()
+    val isToday = state.selectedDate == com.lifedashboard.core.util.Today.date.value
     val nowType = defaultMealTypeForNow()
     Box(Modifier.fillMaxSize().background(Obsidian)) {
         LazyColumn(
@@ -184,7 +184,7 @@ private fun HomeHeader(state: NutritionUiState, showWeek: Boolean, onWeek: () ->
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(
-                if (state.selectedDate == LocalDate.now()) "HOY" else state.selectedDate.format(DateTimeFormatter.ofPattern("EEEE d MMM", es)).uppercase(),
+                if (state.selectedDate == com.lifedashboard.core.util.Today.date.value) "HOY" else state.selectedDate.format(DateTimeFormatter.ofPattern("EEEE d MMM", es)).uppercase(),
                 color = TextMute, style = mono11,
             )
             Text("Comida", color = TextHigh, style = MaterialTheme.typography.headlineMedium)
@@ -217,7 +217,7 @@ private fun MenuRow(icon: ImageVector, text: String, onClick: () -> Unit) {
 
 @Composable
 private fun DayStrip(selected: LocalDate, onSelect: (LocalDate) -> Unit) {
-    val today = LocalDate.now()
+    val today = com.lifedashboard.core.util.Today.date.value
     // Semana de 7 días que termina hoy (o el día elegido, si es anterior)
     val end = if (selected.isAfter(today.minusDays(4))) today else selected.plusDays(3)
     val days = (6 downTo 0).map { end.minusDays(it.toLong()) }

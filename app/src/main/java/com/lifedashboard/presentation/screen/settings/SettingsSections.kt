@@ -86,6 +86,7 @@ class SettingsActions(
     val connectHealth: () -> Unit,
     val requestCalendar: () -> Unit,
     val exportCsv: () -> Unit,
+    val setupAutoBackup: () -> Unit = {},
 )
 
 @Composable
@@ -756,6 +757,27 @@ internal fun DataSection(state: SettingsState, viewModel: SettingsViewModel, act
                         modifier = Modifier.height(30.dp)
                     ) { Text("Crear", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
                 }
+            }
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        val auto by viewModel.autoBackup.collectAsState()
+        LaunchedEffect(Unit) { viewModel.refreshAutoBackup() }
+        SettingsItem(
+            icon      = Icons.Default.Schedule,
+            iconColor = Ion,
+            title     = "Copia automática semanal",
+            subtitle  = when {
+                !auto.enabled -> "Cifrada, en la carpeta que elijas; guarda las 4 últimas"
+                auto.error != null -> "Error: ${auto.error}"
+                auto.lastMillis > 0 -> "En ${auto.folder} · última: " + java.time.Instant.ofEpochMilli(auto.lastMillis)
+                    .atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("d MMM, HH:mm", java.util.Locale("es", "ES")))
+                else -> "En ${auto.folder} · pendiente de la primera copia"
+            },
+            trailing  = {
+                if (auto.enabled) Row {
+                    TextButton(onClick = { viewModel.backupNow() }) { Text("Ahora", color = Ion, style = MaterialTheme.typography.labelLarge) }
+                    TextButton(onClick = { viewModel.disableAutoBackup() }) { Text("Quitar", color = TextMute, style = MaterialTheme.typography.labelLarge) }
+                } else TextButton(onClick = { actions.setupAutoBackup() }) { Text("Activar", color = Ion, style = MaterialTheme.typography.labelLarge) }
             }
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

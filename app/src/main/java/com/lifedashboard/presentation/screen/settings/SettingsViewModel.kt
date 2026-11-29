@@ -537,6 +537,48 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    // ─── Copia automática semanal ─────────────────────────────────────────────
+
+    data class AutoBackupStatus(val enabled: Boolean, val folder: String?, val lastMillis: Long, val error: String?)
+
+    private val _autoBackup = MutableStateFlow(readAutoBackup())
+    val autoBackup: StateFlow<AutoBackupStatus> = _autoBackup.asStateFlow()
+
+    private fun readAutoBackup(): AutoBackupStatus {
+        val c = com.lifedashboard.core.worker.AutoBackupConfig(context)
+        val folder = c.treeUri?.let { android.provider.DocumentsContract.getTreeDocumentId(it).substringAfterLast(':').ifBlank { "carpeta elegida" } }
+        return AutoBackupStatus(c.enabled, folder, c.lastSuccessMillis, c.lastError)
+    }
+
+    fun refreshAutoBackup() { _autoBackup.value = readAutoBackup() }
+
+    fun enableAutoBackup(tree: android.net.Uri, password: String) {
+        try {
+            context.contentResolver.takePersistableUriPermission(tree,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        } catch (_: Exception) { }
+        com.lifedashboard.core.worker.AutoBackupConfig(context).enable(tree, password)
+        com.lifedashboard.core.worker.AutoBackupWorker.schedule(context)
+        com.lifedashboard.core.worker.AutoBackupWorker.runNow(context)
+        refreshAutoBackup()
+        Toast.makeText(context, "Copia automática activada. Haciendo la primera…", Toast.LENGTH_SHORT).show()
+        viewModelScope.launch { kotlinx.coroutines.delay(4000); refreshAutoBackup() }
+    }
+
+    fun backupNow() {
+        com.lifedashboard.core.worker.AutoBackupWorker.runNow(context)
+        Toast.makeText(context, "Haciendo copia…", Toast.LENGTH_SHORT).show()
+        viewModelScope.launch { kotlinx.coroutines.delay(4000); refreshAutoBackup() }
+    }
+
+    fun disableAutoBackup() {
+        val c = com.lifedashboard.core.worker.AutoBackupConfig(context)
+        c.treeUri?.let { try { context.contentResolver.releasePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: Exception) { } }
+        c.disable()
+        com.lifedashboard.core.worker.AutoBackupWorker.cancel(context)
+        refreshAutoBackup()
+    }
+
     fun restoreBackup(uri: android.net.Uri, password: String) {
         viewModelScope.launch {
             try {

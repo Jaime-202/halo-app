@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: la copia en la nube de Google solo se hace si va cifrada de extremo a
+     extremo con el bloqueo de pantalla (Google no puede leerla). El paso directo de
+     móvil a móvil se permite. Nunca se copian los informes de errores ni la caché. -->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="database" path="." />
+        <include domain="file" path="datastore/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="." />
+        <include domain="file" path="datastore/" />
+    </device-transfer>
+</data-extraction-rules>

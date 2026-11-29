@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
 
         // Refrescar el gasto adaptativo y los objetivos con los datos más recientes
         lifecycleScope.launch(Dispatchers.IO) {
+            try { userPreferences.encryptStoredSecrets() } catch (_: Exception) { }
             if (userPreferences.userGoals.first().onboardingCompleted) energyTargets.recalculate()
         }
 
@@ -106,6 +107,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.lifedashboard.core.util.Today.refresh()
         lifecycleScope.launch(Dispatchers.IO) {
             WidgetUpdateWorker.updateAllWidgets(applicationContext)
         }

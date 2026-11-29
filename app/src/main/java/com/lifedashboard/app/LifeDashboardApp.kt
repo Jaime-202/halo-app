@@ -38,10 +38,33 @@ class LifeDashboardApp : Application(), Configuration.Provider {
             kotlinx.coroutines.delay(2_000)
             try { foodCatalog.get().warmUp() } catch (_: Exception) { }
         }
+        watchDayChange()
         try {
             WorkManager.initialize(this, workManagerConfiguration)
         } catch (e: Exception) {
             // Continuar si ya está inicializado por otra vía
+        }
+    }
+
+    /** Mantiene [com.lifedashboard.core.util.Today] al día: medianoche, cambio de hora y de zona. */
+    private fun watchDayChange() {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context?, i: android.content.Intent?) = com.lifedashboard.core.util.Today.refresh()
+        }
+        val filter = android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_DATE_CHANGED)
+            addAction(android.content.Intent.ACTION_TIME_CHANGED)
+            addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        androidx.core.content.ContextCompat.registerReceiver(this, receiver, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        // Respaldo: algunos fabricantes retrasan el aviso de cambio de fecha
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+            while (true) {
+                val now = java.time.LocalDateTime.now()
+                val next = now.toLocalDate().plusDays(1).atStartOfDay().plusSeconds(1)
+                kotlinx.coroutines.delay(java.time.Duration.between(now, next).toMillis().coerceAtLeast(1_000))
+                com.lifedashboard.core.util.Today.refresh()
+            }
         }
     }
 }
