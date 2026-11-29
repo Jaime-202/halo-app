@@ -166,10 +166,22 @@ object DatabaseModule {
         }
     }
 
+    /** v15: medidas, fotos de progreso y horas de dormir y despertar. */
+    private val MIGRATION_14_15 = object : Migration(14, 15) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `health_data` ADD COLUMN `sleepStartMillis` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `health_data` ADD COLUMN `sleepEndMillis` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `body_measurements` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dateMillis` INTEGER NOT NULL, `waistCm` REAL NOT NULL, `hipCm` REAL NOT NULL, `chestCm` REAL NOT NULL, `armCm` REAL NOT NULL, `thighCm` REAL NOT NULL, `note` TEXT NOT NULL)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_body_measurements_dateMillis` ON `body_measurements` (`dateMillis`)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `progress_photos` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `dateMillis` INTEGER NOT NULL, `fileName` TEXT NOT NULL, `note` TEXT NOT NULL)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_progress_photos_dateMillis` ON `progress_photos` (`dateMillis`)")
+        }
+    }
+
     /** Todas las migraciones, en orden. Las pruebas comprueban que llegan a la versión actual. */
     val ALL_MIGRATIONS: Array<Migration> = arrayOf(
         MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
-        MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
+        MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
     )
 
     @Provides
@@ -198,4 +210,5 @@ object DatabaseModule {
     @Provides fun provideFoodLibraryDao(db: AppDatabase): FoodLibraryDao = db.foodLibraryDao()
     @Provides fun provideMoodDao(db: AppDatabase): MoodDao = db.moodDao()
     @Provides fun providePlanningDao(db: AppDatabase): PlanningDao = db.planningDao()
+    @Provides fun provideBodyDao(db: AppDatabase): BodyDao = db.bodyDao()
 }

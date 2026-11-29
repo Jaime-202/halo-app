@@ -15,6 +15,9 @@ sealed class Screen(val route: String) {
     }
     data object Settings   : Screen("settings")
     data object Calendar   : Screen("calendar")
+    data object Progress   : Screen("progress?tab={tab}") {
+        fun createRoute(tab: String = "PESO") = "progress?tab=$tab"
+    }
 }
 
 data class BottomNavItem(

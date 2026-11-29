@@ -168,6 +168,7 @@ private fun LifeDashboardApp() {
                 android.widget.Toast.makeText(context, context.getString(com.lifedashboard.R.string.water_added), android.widget.Toast.LENGTH_SHORT).show()
             }
             "weight" -> weightDialogKg = quickLog.currentWeight()
+            "week_review" -> navController.navigate(Screen.Progress.createRoute("SEMANA")) { launchSingleTop = true }
         }
         if (shortcut != null) ShortcutBus.pending.value = null
     }

@@ -18,5 +18,9 @@ data class HealthDataEntity(
     val restingHeartRate: Int = 0,      // Pulso en reposo (lpm), 0 = sin dato
     @ColumnInfo(defaultValue = "0")
     val hrvMs: Float = 0f,              // Variabilidad cardiaca RMSSD (ms), 0 = sin dato
+    @ColumnInfo(defaultValue = "0")
+    val sleepStartMillis: Long = 0,     // Hora de dormirse la noche anterior (0 = sin dato)
+    @ColumnInfo(defaultValue = "0")
+    val sleepEndMillis: Long = 0,       // Hora de despertarse
     val syncedAt: Long = System.currentTimeMillis()
 )

@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.*
@@ -91,7 +92,7 @@ private val mono11 = TextStyle(fontFamily = MonoFamily, fontSize = 11.sp, letter
  * Cada día se colorea según el filtro elegido (Halo, kcal, pasos, sueño, actividad o recordatorios).
  */
 @Composable
-fun CalendarScreen(viewModel: CalendarViewModel = hiltViewModel()) {
+fun CalendarScreen(viewModel: CalendarViewModel = hiltViewModel(), onOpenWeek: () -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var view by rememberSaveable { mutableStateOf(CalendarView.MES) }
     var metric by rememberSaveable { mutableStateOf(CalendarMetric.HALO) }
@@ -108,6 +109,7 @@ fun CalendarScreen(viewModel: CalendarViewModel = hiltViewModel()) {
                 Text("TU HISTORIAL", color = TextMute, style = mono11)
                 Text("Calendario", color = TextHigh, style = MaterialTheme.typography.headlineMedium)
             }
+            IconButton(onClick = onOpenWeek) { Icon(Icons.Outlined.Insights, contentDescription = "Revisión de la semana", tint = TextHigh) }
             StreakBadge(state.streak)
         }
 

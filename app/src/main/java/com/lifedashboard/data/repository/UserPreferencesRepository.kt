@@ -53,7 +53,8 @@ data class UserGoals(
     val adaptiveTdeeKcal: Float = 0f,              // 0 = sin datos suficientes
     val onboardingCompleted: Boolean = false,
     val homeMetrics: String = "PASOS,SUENO,PROTEINA,AGUA",  // 4 métricas de la pantalla Hoy
-    val weeklySummary: Boolean = true                         // resumen de los domingos
+    val weeklySummary: Boolean = true,                        // resumen de los domingos
+    val targetWeightKg: Float = 0f                            // 0 = sin peso objetivo
 )
 
 @Singleton
@@ -83,6 +84,7 @@ class UserPreferencesRepository @Inject constructor(
         val SYNC_FREQUENCY         = stringPreferencesKey("sync_frequency")
         val THEME_MODE             = stringPreferencesKey("theme_mode")
         val GEMINI_API_KEY         = stringPreferencesKey("gemini_api_key")
+        val TARGET_WEIGHT_KG       = floatPreferencesKey("target_weight_kg")
         val GEMINI_MODEL           = stringPreferencesKey("gemini_model")
         val BEDTIME_REMINDER       = booleanPreferencesKey("bedtime_reminder_enabled")
         val WAKE_UP_HOUR           = intPreferencesKey("wake_up_hour")
@@ -150,7 +152,8 @@ class UserPreferencesRepository @Inject constructor(
                 adaptiveTdeeKcal     = prefs[Keys.ADAPTIVE_TDEE] ?: 0f,
                 onboardingCompleted  = prefs[Keys.ONBOARDING_DONE] ?: false,
                 homeMetrics          = prefs[Keys.HOME_METRICS] ?: "PASOS,SUENO,PROTEINA,AGUA",
-                weeklySummary        = prefs[Keys.WEEKLY_SUMMARY] ?: true
+                weeklySummary        = prefs[Keys.WEEKLY_SUMMARY] ?: true,
+                targetWeightKg       = prefs[Keys.TARGET_WEIGHT_KG] ?: 0f
             )
         }
 
@@ -342,6 +345,10 @@ class UserPreferencesRepository @Inject constructor(
         context.dataStore.edit { prefs ->
             prefs[Keys.WATER_TARGET_ML] = targetMl
         }
+    }
+
+    suspend fun updateTargetWeight(kg: Float) {
+        context.dataStore.edit { it[Keys.TARGET_WEIGHT_KG] = kg }
     }
 
     /** Borra todos los ajustes y el perfil (la app vuelve a la bienvenida). */

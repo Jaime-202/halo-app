@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.performTextInput
@@ -164,6 +165,12 @@ class ScreenshotTour {
             compose.onAllNodes(hasText("PASOS")).onFirst().performClick()
             waitFor("DESDE HEALTH CONNECT"); shot("10-salud")
             compose.onNodeWithText("Sueño").performClick(); shot("11-salud-sueno")
+            compose.onNodeWithText("Ver horario, regularidad y deuda de sueño").performScrollTo().performClick()
+            waitFor("TU EVOLUCIÓN"); shot("12-progreso-sueno")
+            compose.onNodeWithText("Peso").performClick(); shot("13-progreso-peso")
+            compose.onNodeWithText("Cuerpo").performClick(); shot("14-progreso-cuerpo")
+            compose.onNodeWithText("Semana").performClick(); waitFor("OBJETIVOS DE LA SEMANA"); shot("15-progreso-semana")
+            it.onActivity { a -> a.onBackPressedDispatcher.onBackPressed() }
             it.onActivity { a -> a.onBackPressedDispatcher.onBackPressed() }
             waitFor("BALANCE HOY")
             compose.onNodeWithContentDescription("Perfil y ajustes").performClick(); shot("07-ajustes")

@@ -234,7 +234,9 @@ class HealthConnectSyncWorker @AssistedInject constructor(
             sleepDeepHours  = deepMinutes / 60f,
             restingHeartRate = restingHr,
             hrvMs           = hrv,
-            sleepRemHours   = remMinutes / 60f
+            sleepRemHours   = remMinutes / 60f,
+            sleepStartMillis = night.startMillis,
+            sleepEndMillis  = night.endMillis,
         )
     }
 

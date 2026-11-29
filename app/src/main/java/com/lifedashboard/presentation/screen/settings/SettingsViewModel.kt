@@ -588,6 +588,7 @@ class SettingsViewModel @Inject constructor(
             database.clearAllTables()
             userPreferences.clearAll()
             com.lifedashboard.core.crash.CrashReporter.clear(context)
+            java.io.File(context.filesDir, "progress").deleteRecursively()
             kotlinx.coroutines.withContext(Dispatchers.Main) {
                 Toast.makeText(context, "Datos borrados. Reiniciando Halo…", Toast.LENGTH_SHORT).show()
             }

@@ -24,8 +24,10 @@ import com.lifedashboard.data.local.entity.*
         PlanItemEntity::class,
         ShoppingItemEntity::class,
         CachedProductEntity::class,
+        BodyMeasurementEntity::class,
+        ProgressPhotoEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -39,4 +41,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun foodLibraryDao(): FoodLibraryDao
     abstract fun moodDao(): MoodDao
     abstract fun planningDao(): PlanningDao
+    abstract fun bodyDao(): BodyDao
 }

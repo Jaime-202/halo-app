@@ -56,6 +56,9 @@ fun NavGraph(navController: NavHostController) {
                     navController.navigate(Screen.Settings.route) {
                         launchSingleTop = true
                     }
+                },
+                onNavigateToProgress = { tab ->
+                    navController.navigate(Screen.Progress.createRoute(tab)) { launchSingleTop = true }
                 }
             )
         }
@@ -85,13 +88,25 @@ fun NavGraph(navController: NavHostController) {
             val tab = backStackEntry.arguments?.getString("tab") ?: "PASOS"
             HealthScreen(
                 initialTabName = tab,
+                onOpenSleepProgress = { navController.navigate(Screen.Progress.createRoute("SUENO")) { launchSingleTop = true } },
                 onBack = {
                     navController.popBackStack(Screen.Dashboard.route, inclusive = false)
                 }
             )
         }
         composable(Screen.Calendar.route) {
-            com.lifedashboard.presentation.screen.calendar.CalendarScreen()
+            com.lifedashboard.presentation.screen.calendar.CalendarScreen(
+                onOpenWeek = { navController.navigate(Screen.Progress.createRoute("SEMANA")) { launchSingleTop = true } }
+            )
+        }
+        composable(
+            route = Screen.Progress.route,
+            arguments = listOf(navArgument("tab") { type = NavType.StringType; defaultValue = "PESO" })
+        ) { entry ->
+            com.lifedashboard.presentation.screen.progress.ProgressScreen(
+                initialTab = entry.arguments?.getString("tab") ?: "PESO",
+                onBack = { navController.popBackStack() }
+            )
         }
         composable(Screen.Settings.route) {
             SettingsScreen()

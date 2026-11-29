@@ -116,6 +116,7 @@ private val mono11 = androidx.compose.ui.text.TextStyle(fontFamily = MonoFamily,
 fun HealthScreen(
     initialTabName: String = "PASOS",
     onBack: () -> Unit = {},
+    onOpenSleepProgress: () -> Unit = {},
     viewModel: HealthViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -189,6 +190,7 @@ fun HealthScreen(
                                 "Media 14 días" to "%.1f h".format(es, days.map { it.sleepHours }.filter { it > 0f }.average().takeIf { !it.isNaN() } ?: 0.0),
                                 "Noches en objetivo" to "${days.count { it.sleepHours >= state.sleepTarget - 0.25f }} / ${days.size}",
                             ))
+                            TextButton(onClick = onOpenSleepProgress) { Text("Ver horario, regularidad y deuda de sueño", color = Ion) }
                         }
                         HealthTab.CALORIAS -> {
                             val active = today?.activeCalories ?: 0f

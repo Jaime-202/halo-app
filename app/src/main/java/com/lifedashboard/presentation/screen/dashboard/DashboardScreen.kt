@@ -45,7 +45,8 @@ fun DashboardScreen(
     onNavigateToHealth: (String) -> Unit = {},
     onNavigateToWorkout: () -> Unit = {},
     onNavigateToNutrition: () -> Unit = {},
-    onNavigateToSettings: () -> Unit = {}
+    onNavigateToSettings: () -> Unit = {},
+    onNavigateToProgress: (String) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showAddWeightModal by remember { mutableStateOf(false) }
@@ -65,6 +66,7 @@ fun DashboardScreen(
         onNavigateToWorkout   = onNavigateToWorkout,
         onNavigateToNutrition = onNavigateToNutrition,
         onNavigateToSettings  = onNavigateToSettings,
+        onNavigateToProgress  = onNavigateToProgress,
         onEditMetrics         = { showEditMetrics = true },
         isRefreshing          = state.isRefreshing,
         onRefresh             = { viewModel.refresh() },
@@ -113,6 +115,7 @@ fun DashboardContent(
     onNavigateToNutrition: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
     onEditMetrics: () -> Unit = {},
+    onNavigateToProgress: (String) -> Unit = {},
     onAddWater: () -> Unit = {},
     onSaveMood: (Int, Int) -> Unit = { _, _ -> },
     isRefreshing: Boolean = false,
@@ -201,7 +204,8 @@ fun DashboardContent(
                 latestWeightKg = state.latestWeightKg,
                 userHeightCm   = state.userHeightCm,
                 weightHistory  = state.weightHistory,
-                onAddWeight    = onAddWeightClick
+                onAddWeight    = onAddWeightClick,
+                onOpen         = { onNavigateToProgress("PESO") },
             )
 
             // 5. Próximos Eventos - controlado por preferencia
@@ -312,7 +316,8 @@ private fun DashboardWeightCard(
     latestWeightKg: Float?,
     userHeightCm: Int,
     weightHistory: List<WeightEntryEntity>,
-    onAddWeight: () -> Unit
+    onAddWeight: () -> Unit,
+    onOpen: () -> Unit = {},
 ) {
     val es = Locale("es", "ES")
     val sorted = weightHistory.sortedBy { it.dateMillis }
@@ -325,7 +330,7 @@ private fun DashboardWeightCard(
     val shape = RoundedCornerShape(22.dp)
 
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(Panel).border(1.dp, Line, shape).padding(16.dp),
+        Modifier.fillMaxWidth().clip(shape).background(Panel).border(1.dp, Line, shape).clickable(onClick = onOpen).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

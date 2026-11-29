@@ -76,4 +76,13 @@ class DatabaseMigrationTest {
         db.query("SELECT name FROM meals").use { c -> c.moveToFirst(); assertEquals("Tortilla", c.getString(0)) }
         db.query("SELECT COUNT(*) FROM recipes").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
     }
+
+    @Test fun desdeV14ConservaSaludYAnadeHorasDeSueno() {
+        helper.createDatabase(name, 14).apply {
+            execSQL("INSERT INTO health_data (dateMillis, steps, distanceMeters, activeCalories, sleepHours, sleepDeepHours, sleepRemHours, restingHeartRate, hrvMs, syncedAt) VALUES (1, 9000, 7000.0, 300.0, 7.5, 1.2, 1.6, 55, 40.0, 1)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, current(), true, *DatabaseModule.ALL_MIGRATIONS.filter { it.startVersion >= 14 }.toTypedArray())
+        db.query("SELECT steps, sleepStartMillis FROM health_data").use { c -> c.moveToFirst(); assertEquals(9000, c.getInt(0)); assertEquals(0L, c.getLong(1)) }
+    }
 }

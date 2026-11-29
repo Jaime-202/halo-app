@@ -23,8 +23,8 @@ android {
         applicationId = "com.lifedashboard"
         minSdk = 28          // Health Connect requiere API 28+
         targetSdk = 35
-        versionCode = 6
-        versionName = "2.2.0"
+        versionCode = 7
+        versionName = "2.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -177,6 +177,7 @@ dependencies {
 
     // ─── Coil (Carga y renderizado de fotos de alimentos) ─────────────
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
 
     // ─── Google Code Scanner (Escáner de código de barras nativo) ────
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")

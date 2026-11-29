@@ -24,7 +24,7 @@ object SleepCalculator {
 
     data class Stage(val start: Long, val end: Long, val type: Int)
     data class Session(val source: String, val start: Long, val end: Long, val stages: List<Stage> = emptyList())
-    data class Night(val asleepMinutes: Long, val deepMinutes: Long, val remMinutes: Long, val source: String?)
+    data class Night(val asleepMinutes: Long, val deepMinutes: Long, val remMinutes: Long, val source: String?, val startMillis: Long = 0, val endMillis: Long = 0)
 
     private val awakeTypes = setOf(STAGE_AWAKE, STAGE_OUT_OF_BED, STAGE_AWAKE_IN_BED)
 
@@ -32,14 +32,14 @@ object SleepCalculator {
         val candidates = sessions.groupBy { it.source }.map { (source, list) ->
             val stages = list.flatMap { it.stages }
             val hasStages = stages.isNotEmpty()
-            val asleep = if (hasStages) {
-                union(stages.filter { it.type !in awakeTypes }.map { it.start to it.end }, windowStart, windowEnd)
-            } else {
-                union(list.map { it.start to it.end }, windowStart, windowEnd)
-            }
+            val intervals = if (hasStages) stages.filter { it.type !in awakeTypes }.map { it.start to it.end }
+                            else list.map { it.start to it.end }
+            val clipped = intervals.map { (a, b) -> maxOf(a, windowStart) to minOf(b, windowEnd) }.filter { it.second > it.first }
+            val asleep = union(intervals, windowStart, windowEnd)
             val deep = union(stages.filter { it.type == STAGE_DEEP }.map { it.start to it.end }, windowStart, windowEnd)
             val rem = union(stages.filter { it.type == STAGE_REM }.map { it.start to it.end }, windowStart, windowEnd)
-            Triple(hasStages, Night(asleep / 60_000, deep / 60_000, rem / 60_000, source), asleep)
+            Triple(hasStages, Night(asleep / 60_000, deep / 60_000, rem / 60_000, source,
+                clipped.minOfOrNull { it.first } ?: 0, clipped.maxOfOrNull { it.second } ?: 0), asleep)
         }.filter { it.third > 0 }
         val best = candidates.sortedWith(compareByDescending<Triple<Boolean, Night, Long>> { it.first }.thenByDescending { it.third }).firstOrNull()
         return best?.second ?: Night(0, 0, 0, null)
