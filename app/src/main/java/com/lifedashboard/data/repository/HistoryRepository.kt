@@ -59,17 +59,22 @@ class HistoryRepository @Inject constructor(
             val mealsBy = q.b.groupBy { date(it.dateMillis) }
             val sessionsBy = q.c.filter { it.type != "REST" }.groupBy { date(it.dateMillis) }
             val weightBy = q.d.groupBy { date(it.dateMillis) }.mapValues { (_, l) -> l.maxBy { it.dateMillis }.weightKg }
+            val weightDays = weightBy.toSortedMap()
             val doneBy = logs.filter { it.isCompleted }.groupBy { date(it.dateMillis) }.mapValues { it.value.size }
-            val bmr = EnergyCalculator.bmr(Sex.from(goals.sex), goals.weightKg, goals.heightCm, goals.ageYears)
-            val tdee = energyTdee(goals, bmr)
+            val sex = Sex.from(goals.sex)
             val today = LocalDate.now()
 
             generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(minOf(to, today)) }.associateWith { d ->
                 val h = healthBy[d]
                 val intake = mealsBy[d].orEmpty().sumOf { it.calories.toDouble() }.toFloat()
                 val active = h?.activeCalories ?: 0f
+                // Basal con el peso que tenías ese día (el último pesaje hasta esa fecha)
+                val weightThen = weightDays.headMap(d.plusDays(1)).values.lastOrNull() ?: weightDays.values.firstOrNull() ?: goals.weightKg
+                val bmr = EnergyCalculator.bmr(sex, weightThen, goals.heightCm, goals.ageYears)
+                val tdee = energyTdee(goals, bmr)
                 val fraction = if (d == today) (java.time.LocalTime.now().toSecondOfDay() / 86_400f).coerceIn(0.05f, 1f) else 1f
                 val expenditure = EnergyCalculator.expenditureForDay(bmr, tdee, active, fraction)
+                val meals = mealsBy[d].orEmpty()
                 val total = reminders.count { r ->
                     !date(r.createdAt).isAfter(d) && when (r.type) {
                         ReminderType.SEMANAL -> r.daysOfWeek.split(",").mapNotNull { it.trim().toIntOrNull() }
@@ -92,6 +97,23 @@ class HistoryRepository @Inject constructor(
                     weightKg = weightBy[d],
                     mood = moodBy[d]?.mood,
                     energy = moodBy[d]?.energy,
+                    distanceMeters = h?.distanceMeters ?: 0f,
+                    activeKcal = active,
+                    basalKcal = if (active > 0f) bmr * fraction else 0f,
+                    sleepDeepHours = h?.sleepDeepHours ?: 0f,
+                    sleepRemHours = h?.sleepRemHours ?: 0f,
+                    sleepStartMillis = h?.sleepStartMillis ?: 0,
+                    sleepEndMillis = h?.sleepEndMillis ?: 0,
+                    restingHr = h?.restingHeartRate ?: 0,
+                    hrvMs = h?.hrvMs ?: 0f,
+                    proteinG = meals.sumOf { it.protein.toDouble() }.toFloat(),
+                    carbsG = meals.sumOf { it.carbs.toDouble() }.toFloat(),
+                    fatG = meals.sumOf { it.fat.toDouble() }.toFloat(),
+                    mealsCount = meals.size,
+                    workouts = sessions.map { com.lifedashboard.domain.history.WorkoutBrief(it.type, it.durationMinutes, it.activeKcal, it.avgHeartRate, it.maxHeartRate, it.notes) },
+                    moodNote = moodBy[d]?.note.orEmpty(),
+                    intakeComplete = d != today && intake >= goals.caloriesTarget * 0.5f,
+                    isToday = d == today,
                     dayScore = HaloScores.dayScore(
                         DayInputs(
                             steps = h?.steps, stepsTarget = goals.stepsTarget,

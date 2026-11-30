@@ -58,6 +58,8 @@ data class CalendarUiState(
     val stepsTarget: Int = 10000,
     val sleepTarget: Float = 8f,
     val intakeTarget: Float = 2200f,
+    val proteinTarget: Float = 140f,
+    val targetWeightKg: Float = 0f,
     val streak: StreakInfo = StreakInfo(0, 0, false),
     val insights: List<com.lifedashboard.domain.insights.Insight> = emptyList(),
 )
@@ -76,6 +78,8 @@ class CalendarViewModel @Inject constructor(
             stepsTarget = g.stepsTarget,
             sleepTarget = g.sleepTargetHours,
             intakeTarget = g.caloriesTarget,
+            proteinTarget = g.proteinTargetGrams,
+            targetWeightKg = g.targetWeightKg,
             streak = HistoryMath.streak(days, LocalDate.now()),
             insights = com.lifedashboard.domain.insights.InsightEngine.analyze(
                 days.filterKeys { it.isAfter(LocalDate.now().minusDays(90)) }, g.sleepTargetHours, g.stepsTarget
@@ -126,9 +130,18 @@ fun CalendarScreen(viewModel: CalendarViewModel = hiltViewModel(), onOpenWeek: (
             CalendarView.AÑO -> YearView(state, metric, anchor.year, onShift = { anchor = anchor.plusYears(it.toLong()) }, onSelect = { selected = it; view = CalendarView.MES; anchor = it })
         }
 
-        if (view != CalendarView.AÑO) selected?.let { d -> DayDetail(d, state.days[d], state) }
+        // Apartado del filtro elegido: resumen del periodo y detalle del día (Halo = todo)
+        val today = LocalDate.now()
+        val (range, label) = when (view) {
+            CalendarView.SEMANA -> HistoryMath.mondayOf(anchor).let { m -> (0..6).map { m.plusDays(it.toLong()) } to "SEMANA" }
+            CalendarView.MES -> YearMonth.from(anchor).let { ym -> (1..ym.lengthOfMonth()).map { ym.atDay(it) } to ym.month.getDisplayName(JTextStyle.FULL_STANDALONE, es).uppercase() }
+            CalendarView.AÑO -> generateSequence(LocalDate.of(anchor.year, 1, 1)) { it.plusDays(1) }
+                .takeWhile { it.year == anchor.year && !it.isAfter(today) }.toList() to "${anchor.year}"
+        }
+        if (range.isNotEmpty()) MetricPeriodCard(metric, state, range, label)
+        if (view != CalendarView.AÑO) selected?.let { d -> MetricDayCard(metric, d, state.days[d], state) }
 
-        InsightsCard(state.insights)
+        if (metric == CalendarMetric.HALO) InsightsCard(state.insights)
     }
 }
 
@@ -215,24 +228,6 @@ private fun Row2(label: String, value: String, valueColor: Color = TextHigh) {
 
 private fun fmtBalance(v: Float) = (if (v > 0) "+" else "") + v.roundToInt() + " kcal"
 
-@Composable
-private fun PeriodSummary(state: CalendarUiState, range: List<LocalDate>) {
-    val ds = range.mapNotNull { state.days[it] }
-    val balances = ds.mapNotNull { it.balanceKcal }
-    val scores = ds.mapNotNull { it.dayScore }
-    val weights = ds.mapNotNull { d -> d.weightKg?.let { d.date to it } }.sortedBy { it.first }
-    val remTotal = ds.sumOf { it.remindersTotal }
-    if (balances.isNotEmpty()) Row2("Balance medio", fmtBalance(balances.average().toFloat()), if (balances.average() < 0) Ion else TextHigh)
-    if (scores.isNotEmpty()) Row2("Halo medio", "${scores.average().roundToInt()}")
-    Row2("Días en objetivo", "${ds.count { HistoryMath.isGoodDay(it) }} / ${range.count { !it.isAfter(LocalDate.now()) }}")
-    Row2("Entrenos", "${ds.count { it.trained }} · ${ds.sumOf { it.workoutMinutes }} min")
-    if (remTotal > 0) Row2("Recordatorios cumplidos", "${ds.sumOf { it.remindersDone }} / $remTotal")
-    if (weights.size >= 2) {
-        val diff = weights.last().second - weights.first().second
-        Row2("Peso", "%.1f kg · %s%.1f".format(es, weights.last().second, if (diff > 0) "+" else "", diff))
-    } else if (weights.size == 1) Row2("Peso", "%.1f kg".format(es, weights.single().second))
-}
-
 // ─── Semana ──────────────────────────────────────────────────────────────────
 
 @Composable
@@ -257,36 +252,12 @@ private fun InsightsCard(insights: List<com.lifedashboard.domain.insights.Insigh
 }
 
 @Composable
-private fun WeekSummaryHeader(state: CalendarUiState, monday: LocalDate) {
-    val w = com.lifedashboard.domain.insights.WeeklySummary.build(state.days, monday)
-    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        Column {
-            Text("HALO MEDIO", color = TextMute, style = mono11)
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(w.avgHalo?.toString() ?: "—", color = TextHigh, style = MaterialTheme.typography.headlineSmall)
-                w.haloDelta?.let {
-                    Spacer(Modifier.width(6.dp))
-                    Text((if (it >= 0) "+" else "") + it + " vs anterior", color = if (it >= 0) Ion else TextMute, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(bottom = 4.dp))
-                }
-            }
-        }
-        w.avgSleep?.let {
-            Column {
-                Text("SUEÑO", color = TextMute, style = mono11)
-                Text("%.1f h".format(es, it), color = TextHigh, style = MaterialTheme.typography.headlineSmall)
-            }
-        }
-    }
-}
-
-@Composable
 private fun WeekView(state: CalendarUiState, metric: CalendarMetric, anchor: LocalDate, onShift: (Int) -> Unit, onSelect: (LocalDate) -> Unit) {
     val monday = HistoryMath.mondayOf(anchor)
     val days = (0..6).map { monday.plusDays(it.toLong()) }
     val f = DateTimeFormatter.ofPattern("d MMM", es)
     Card {
         Navigator("${monday.format(f)} – ${days.last().format(f)}", onShift, canForward = days.last().isBefore(LocalDate.now()))
-        WeekSummaryHeader(state, monday)
         Row(Modifier.fillMaxWidth().height(130.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
             days.forEach { d ->
                 val v = intensity(state, d, metric)
@@ -303,7 +274,6 @@ private fun WeekView(state: CalendarUiState, metric: CalendarMetric, anchor: Loc
                 }
             }
         }
-        PeriodSummary(state, days)
     }
 }
 
@@ -343,7 +313,7 @@ private fun MonthView(state: CalendarUiState, metric: CalendarMetric, month: Yea
                         ) {
                             Text(
                                 "${d.dayOfMonth}",
-                                color = if (v != null && v >= 0.6f) Obsidian else if (d.isAfter(today)) TextDim else TextMute,
+                                color = if (v != null && v >= 0.5f) Obsidian else if (d.isAfter(today)) TextDim else TextMute,
                                 style = TextStyle(fontFamily = MonoFamily, fontSize = 11.sp),
                             )
                         }
@@ -352,7 +322,6 @@ private fun MonthView(state: CalendarUiState, metric: CalendarMetric, month: Yea
                 repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        PeriodSummary(state, (1..month.lengthOfMonth()).map { month.atDay(it) })
     }
 }
 
@@ -410,7 +379,6 @@ private fun YearView(state: CalendarUiState, metric: CalendarMetric, year: Int, 
                 }
             }
         }
-        WeightChart(state, yearDays)
         // Mejor mes por Halo medio
         val byMonth = yearDays.mapNotNull { state.days[it] }.filter { it.dayScore != null }.groupBy { it.date.monthValue }
         byMonth.maxByOrNull { (_, l) -> l.mapNotNull { it.dayScore }.average() }?.let { (m, l) ->
@@ -421,67 +389,8 @@ private fun YearView(state: CalendarUiState, metric: CalendarMetric, year: Int, 
             )
         }
         Row2("Racha más larga", "${state.streak.longest} días")
-        PeriodSummary(state, yearDays)
-    }
-}
-
-@Composable
-private fun WeightChart(state: CalendarUiState, range: List<LocalDate>) {
-    val pts = range.mapNotNull { d -> state.days[d]?.weightKg?.let { d to it } }
-    if (pts.size < 2) return
-    val min = pts.minOf { it.second }
-    val max = pts.maxOf { it.second }
-    val span = (max - min).coerceAtLeast(0.5f)
-    val first = range.first().toEpochDay().toFloat()
-    val total = (range.last().toEpochDay() - range.first().toEpochDay()).coerceAtLeast(1).toFloat()
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row {
-            Text("PESO", color = TextMute, style = mono11, modifier = Modifier.weight(1f))
-            Text("%.1f → %.1f kg".format(es, pts.first().second, pts.last().second), color = TextHigh, style = TextStyle(fontFamily = MonoFamily, fontSize = 12.sp))
-        }
-        Canvas(Modifier.fillMaxWidth().height(70.dp)) {
-            val path = Path()
-            pts.forEachIndexed { i, (d, w) ->
-                val x = (d.toEpochDay() - first) / total * size.width
-                val y = size.height - (w - min) / span * (size.height - 8f) - 4f
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            drawPath(path, Ion, style = Stroke(width = 2.dp.toPx()))
-            val (ld, lw) = pts.last()
-            drawCircle(Ion, 3.5.dp.toPx(), Offset((ld.toEpochDay() - first) / total * size.width, size.height - (lw - min) / span * (size.height - 8f) - 4f))
-        }
     }
 }
 
 // ─── Detalle del día ─────────────────────────────────────────────────────────
 
-@Composable
-private fun DayDetail(date: LocalDate, d: DaySummary?, state: CalendarUiState) {
-    val f = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", es)
-    Card {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(date.format(f).replaceFirstChar { it.uppercase() }, color = TextHigh, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            d?.dayScore?.let {
-                Box(Modifier.clip(CircleShape).background(PanelHigh).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Text("Halo $it", color = Ion, style = MaterialTheme.typography.labelMedium)
-                }
-            }
-        }
-        if (d == null || !d.hasData) {
-            Text("Sin datos este día.", color = TextMute, style = MaterialTheme.typography.bodySmall)
-            return@Card
-        }
-        d.balanceKcal?.let { Row2("Balance", fmtBalance(it), if (it < 0) Ion else TextHigh) }
-        if (d.intakeKcal > 0f) Row2("Comido / gastado", "${d.intakeKcal.roundToInt()} / ${d.expenditureKcal.roundToInt()} kcal")
-        if (d.steps > 0) Row2("Pasos", "%,d".format(es, d.steps))
-        if (d.sleepHours > 0f) Row2("Sueño", "%.1f h".format(es, d.sleepHours))
-        Row2("Entreno", if (d.trained) "${d.workoutMinutes} min" else "Descanso", if (d.trained) Ion else TextMute)
-        if (d.remindersTotal > 0) Row2("Recordatorios", "${d.remindersDone} / ${d.remindersTotal}")
-        d.weightKg?.let { Row2("Peso", "%.1f kg".format(es, it)) }
-        if (d.mood != null && d.energy != null) Row2(
-            "Ánimo y energía",
-            com.lifedashboard.presentation.common.components.moodLabel(d.mood) + " · " +
-                com.lifedashboard.presentation.common.components.energyLabel(d.energy).lowercase()
-        )
-    }
-}

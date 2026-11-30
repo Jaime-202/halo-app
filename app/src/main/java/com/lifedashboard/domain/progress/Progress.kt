@@ -25,35 +25,65 @@ data class WeightOutlook(
 )
 
 object WeightTrend {
-    /** Suavizado diario: cada día la tendencia se acerca un 10 % al peso real (como un promedio móvil de unas dos semanas). */
-    private const val ALPHA = 0.1f
-
     /**
-     * Tendencia día a día. Entre pesajes se mantiene el último valor, así un día de
-     * retención de líquidos no mueve la línea más que un poco.
+     * Tendencia día a día: regresión local robusta (LOWESS) sobre los pesajes de ±10 días.
+     * Pasa por el centro de tus pesajes (sin ir "con retraso" como una media móvil) y
+     * un pesaje raro (retención de líquidos, una comida salada) apenas la mueve.
+     * Entre pesajes se une en línea recta y tras el último se mantiene.
      */
     fun trend(entries: List<Pair<LocalDate, Float>>, until: LocalDate): List<TrendPoint> {
         if (entries.isEmpty()) return emptyList()
-        // Si hay varios pesajes el mismo día, se usa la media
-        val byDay = entries.groupBy { it.first }.mapValues { (_, l) -> l.map { it.second }.average().toFloat() }
-        val start = byDay.keys.min()
+        val byDay = entries.groupBy { it.first }.mapValues { (_, l) -> l.map { it.second }.average().toFloat() }.toSortedMap()
+        val days = byDay.keys.toList()
+        val xs = DoubleArray(days.size) { days[it].toEpochDay().toDouble() }
+        val ys = DoubleArray(days.size) { byDay.getValue(days[it]).toDouble() }
+        val fit = lowess(xs, ys, SPAN_DAYS)
         val out = mutableListOf<TrendPoint>()
-        var t = byDay.getValue(start)
-        var d = start
-        var lastWeigh = start
+        var d = days.first()
+        var k = 0
         while (!d.isAfter(until)) {
-            val raw = byDay[d]
-            if (raw != null) {
-                // Si pasaron varios días sin pesarte, el nuevo pesaje pesa como esos días juntos
-                val gap = (d.toEpochDay() - lastWeigh.toEpochDay()).coerceIn(1, 14).toInt()
-                val a = 1f - Math.pow((1f - ALPHA).toDouble(), gap.toDouble()).toFloat()
-                t += a * (raw - t)
-                lastWeigh = d
-            }
-            out += TrendPoint(d, raw, t)
+            val x = d.toEpochDay().toDouble()
+            while (k + 1 < xs.size && xs[k + 1] <= x) k++
+            val t = if (k + 1 < xs.size && x > xs[k]) {
+                val f = (x - xs[k]) / (xs[k + 1] - xs[k]); fit[k] + (fit[k + 1] - fit[k]) * f
+            } else fit[k]
+            out += TrendPoint(d, byDay[d], t.toFloat())
             d = d.plusDays(1)
         }
         return out
+    }
+
+    private const val SPAN_DAYS = 10.0
+
+    /** LOWESS con pesos tricúbicos y 2 rondas robustas (bisquare) contra pesajes raros. */
+    internal fun lowess(xs: DoubleArray, ys: DoubleArray, span: Double): DoubleArray {
+        val n = xs.size
+        if (n < 3) return ys.copyOf()
+        val robust = DoubleArray(n) { 1.0 }
+        val fit = DoubleArray(n)
+        repeat(3) {
+            for (i in 0 until n) {
+                // Ventana: ±span días, ampliada si hace falta para tener al menos 4 pesajes
+                val dists = xs.map { kotlin.math.abs(it - xs[i]) }.sorted()
+                val h = maxOf(span, dists[minOf(3, n - 1)]) + 1e-9
+                var sw = 0.0; var sx = 0.0; var sy = 0.0; var sxx = 0.0; var sxy = 0.0
+                for (j in 0 until n) {
+                    val u = kotlin.math.abs(xs[j] - xs[i]) / h
+                    if (u >= 1.0) continue
+                    val w = (1 - u * u * u).let { it * it * it } * robust[j]
+                    sw += w; sx += w * xs[j]; sy += w * ys[j]; sxx += w * xs[j] * xs[j]; sxy += w * xs[j] * ys[j]
+                }
+                if (sw <= 0.0) { fit[i] = ys[i]; continue }
+                val mx = sx / sw; val my = sy / sw
+                val varx = sxx / sw - mx * mx
+                fit[i] = if (varx < 1e-9) my else my + (sxy / sw - mx * my) / varx * (xs[i] - mx)
+            }
+            val res = DoubleArray(n) { kotlin.math.abs(ys[it] - fit[it]) }
+            // Variación normal mínima de 0,1 kg para que un pesaje raro se detecte aunque el resto sea idéntico
+            val med = maxOf(res.sorted()[n / 2], 0.1)
+            for (j in 0 until n) { val u = res[j] / (6 * med); robust[j] = if (u < 1) (1 - u * u).let { it * it } else 0.0 }
+        }
+        return fit
     }
 
     /** Ritmo semanal (pendiente de la tendencia en los últimos 21 días) y fecha estimada al objetivo. */

@@ -88,13 +88,28 @@ class HealthConnectSyncWorker @AssistedInject constructor(
         val today = LocalDate.now()
         val results = mutableListOf<HealthDataEntity>()
 
-        for (daysAgo in 0..13) {
+        // Tras actualizar, se rehacen poco a poco los últimos 90 días (25 más en cada
+        // sincronización) para corregir días antiguos con calorías mal leídas.
+        val flags = context.getSharedPreferences("hc_sync", Context.MODE_PRIVATE)
+        val doneUpTo = flags.getInt("resync_v3_upto", 13)
+        val extraUpTo = if (doneUpTo < 89) minOf(89, doneUpTo + 25) else 13
+        val days = (0..13) + (if (extraUpTo > 13) (doneUpTo + 1)..extraUpTo else IntRange.EMPTY)
+
+        for (daysAgo in days) {
             val date = today.minusDays(daysAgo.toLong())
             val entity = buildEntityForDay(client, date)
+            // Si un día pasado vuelve vacío (límite de consultas, app de origen sin datos ese
+            // día), se conserva lo que ya había en vez de borrarlo
+            val empty = entity.steps == 0 && entity.activeCalories <= 0f && entity.sleepHours <= 0f
+            if (empty && daysAgo > 0) {
+                val existing = healthDao.getHealthForDay(entity.dateMillis)
+                if (existing != null && (existing.steps > 0 || existing.sleepHours > 0f)) continue
+            }
             results.add(entity)
         }
 
         healthDao.upsertAll(results)
+        if (extraUpTo > 13) flags.edit().putInt("resync_v3_upto", extraUpTo).apply()
         Log.d(TAG, "Health Connect sync: ${results.size} días actualizados")
     }
 

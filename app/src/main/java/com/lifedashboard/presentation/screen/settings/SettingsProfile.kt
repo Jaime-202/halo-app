@@ -331,11 +331,9 @@ internal fun WeightTrackerCard(
 
             // Gráfica interactiva de evolución de peso
             if (weightHistory.isNotEmpty()) {
-                WeightEvolutionChart(
-                    weightHistory = weightHistory,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(135.dp)
+                com.lifedashboard.presentation.common.components.HaloWeightChart(
+                    entries = weightHistory.map { java.time.Instant.ofEpochMilli(it.dateMillis).atZone(java.time.ZoneId.systemDefault()).toLocalDate() to it.weightKg },
+                    height = 160.dp,
                 )
 
                 // Enlace al historial completo

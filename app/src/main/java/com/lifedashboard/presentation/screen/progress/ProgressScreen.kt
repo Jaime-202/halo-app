@@ -175,11 +175,16 @@ private fun LazyListScope.weightTab(s: ProgressUiState, vm: ProgressViewModel) {
     }
     item {
         Card {
-            Text("ÚLTIMOS 90 DÍAS", color = TextMute, style = mono11)
-            WeightChart(s)
+            Text("EVOLUCIÓN", color = TextMute, style = mono11)
+            com.lifedashboard.presentation.common.components.HaloWeightChart(
+                entries = s.weights.map { it.dateMillis.toDate() to it.weightKg },
+                targetKg = s.targetWeightKg.takeIf { it > 0f },
+                height = 230.dp,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Legend(Ion, "Tendencia"); Legend(TextDim, "Pesajes"); if (s.targetWeightKg > 0f) Legend(Flux, "Objetivo")
+                Legend(Ion, "Tendencia"); Legend(TextMute, "Pesajes"); if (s.targetWeightKg > 0f) Legend(Flux, "Objetivo")
             }
+            Text("Toca o arrastra sobre la gráfica para ver cada pesaje.", color = TextDim, style = MaterialTheme.typography.labelSmall)
             Text("La tendencia suaviza los cambios del día a día (agua, sal, digestión) para que veas hacia dónde vas.", color = TextMute, style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -200,35 +205,6 @@ private fun Legend(color: Color, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(color)); Spacer(Modifier.width(5.dp))
         Text(text, color = TextMute, style = MaterialTheme.typography.labelSmall)
-    }
-}
-
-@Composable
-private fun WeightChart(s: ProgressUiState) {
-    val today = Today.date.value
-    val pts = s.trend.filter { !it.date.isBefore(today.minusDays(90)) }
-    if (pts.size < 2) {
-        Text("Cuando tengas al menos dos pesajes verás aquí la gráfica.", color = TextMute, style = MaterialTheme.typography.bodySmall)
-        return
-    }
-    val values = pts.flatMap { listOfNotNull(it.raw, it.trend) } + listOfNotNull(s.targetWeightKg.takeIf { it > 0f })
-    val lo = values.min() - 0.5f; val hi = values.max() + 0.5f
-    val start = pts.first().date
-    val days = (pts.last().date.toEpochDay() - start.toEpochDay()).coerceAtLeast(1)
-    val ion = Ion; val dim = TextDim; val flux = Flux; val line = Line
-    Box {
-        Canvas(Modifier.fillMaxWidth().height(170.dp)) {
-            fun x(d: LocalDate) = (d.toEpochDay() - start.toEpochDay()).toFloat() / days * size.width
-            fun y(v: Float) = size.height * (1f - (v - lo) / (hi - lo))
-            for (i in 0..3) { val yy = size.height * i / 3f; drawLine(line, Offset(0f, yy), Offset(size.width, yy), 1f) }
-            if (s.targetWeightKg > 0f) drawLine(flux, Offset(0f, y(s.targetWeightKg)), Offset(size.width, y(s.targetWeightKg)), 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
-            pts.forEach { p -> p.raw?.let { drawCircle(dim, 3.5.dp.toPx(), Offset(x(p.date), y(it))) } }
-            val path = Path().apply { pts.forEachIndexed { i, p -> if (i == 0) moveTo(x(p.date), y(p.trend)) else lineTo(x(p.date), y(p.trend)) } }
-            drawPath(path, ion, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
-            drawCircle(ion, 5.dp.toPx(), Offset(x(pts.last().date), y(pts.last().trend)))
-        }
-        Text("${kg(hi)}", color = TextDim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.TopEnd))
-        Text("${kg(lo)}", color = TextDim, style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.BottomEnd))
     }
 }
 

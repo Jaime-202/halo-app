@@ -360,28 +360,13 @@ private fun DashboardWeightCard(
                 shape = RoundedCornerShape(14.dp),
             ) { Text("Pesarme") }
         }
-        // Línea de los últimos pesajes
-        val pts = sorted.takeLast(30)
-        if (pts.size >= 2) {
-            val line = Ion
-            Canvas(Modifier.fillMaxWidth().height(56.dp)) {
-                val min = pts.minOf { it.weightKg }; val max = pts.maxOf { it.weightKg }
-                val span = (max - min).coerceAtLeast(0.5f)
-                val t0 = pts.first().dateMillis.toFloat(); val t1 = pts.last().dateMillis.toFloat()
-                val dt = (t1 - t0).coerceAtLeast(1f)
-                val path = androidx.compose.ui.graphics.Path()
-                pts.forEachIndexed { i, p ->
-                    val x = (p.dateMillis - t0) / dt * size.width
-                    val y = size.height - (p.weightKg - min) / span * (size.height - 8f) - 4f
-                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-                drawPath(path, line, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
-                val lp = pts.last()
-                drawCircle(line, 3.5.dp.toPx(), androidx.compose.ui.geometry.Offset(size.width, size.height - (lp.weightKg - min) / span * (size.height - 8f) - 4f))
-            }
-        } else {
-            Text("Pésate un par de veces y aquí verás tu evolución.", color = TextMute, style = MaterialTheme.typography.bodySmall)
-        }
+        // Evolución del último mes (toca la tarjeta para ver Progreso)
+        com.lifedashboard.presentation.common.components.HaloWeightChart(
+            entries = sorted.map { java.time.Instant.ofEpochMilli(it.dateMillis).atZone(java.time.ZoneId.systemDefault()).toLocalDate() to it.weightKg },
+            height = 130.dp,
+            initialRange = com.lifedashboard.presentation.common.components.WeightRange.M1,
+            showRangePicker = false,
+        )
     }
 }
 

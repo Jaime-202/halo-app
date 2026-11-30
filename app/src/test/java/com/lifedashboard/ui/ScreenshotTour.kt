@@ -166,6 +166,18 @@ class ScreenshotTour {
             compose.onNodeWithContentDescription("Calendario").performClick(); shot("03-calendario-mes")
             compose.onNodeWithText("Año").performClick(); shot("04-calendario-ano")
             compose.onNodeWithText("Semana").performClick(); shot("05-calendario-semana")
+            compose.onNodeWithText("Mes").performClick()
+            listOf("Halo" to "halo", "Kcal" to "kcal", "Pasos" to "pasos", "Sueño" to "sueno", "Actividad" to "actividad").forEach { (chip, name) ->
+                repeat(3) { compose.onRoot().performTouchInput { swipeDown(startY = top + 300f, endY = bottom * 0.95f, durationMillis = 250) } }
+                compose.onAllNodes(hasText(chip)).onFirst().performClick()
+                compose.waitForIdle()
+                compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.85f, endY = top + 10f, durationMillis = 350) }
+                shot("05-cal-$name")
+                compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.85f, endY = top + 10f, durationMillis = 350) }
+                shot("05-cal-$name-dia")
+            }
+            repeat(3) { compose.onRoot().performTouchInput { swipeDown(startY = top + 300f, endY = bottom * 0.95f, durationMillis = 250) } }
+            compose.onAllNodes(hasText("Halo")).onFirst().performClick()
             compose.onNodeWithContentDescription("Actividad").performClick(); shot("06-actividad")
             compose.onNodeWithContentDescription("Hoy").performClick()
             waitFor("BALANCE HOY")

@@ -19,7 +19,28 @@ data class DaySummary(
     val dayScore: Int? = null,
     val mood: Int? = null,          // 1..5
     val energy: Int? = null,        // 1..5
+    // Detalle para cada apartado del calendario
+    val distanceMeters: Float = 0f,
+    val activeKcal: Float = 0f,
+    val basalKcal: Float = 0f,
+    val sleepDeepHours: Float = 0f,
+    val sleepRemHours: Float = 0f,
+    val sleepStartMillis: Long = 0,
+    val sleepEndMillis: Long = 0,
+    val restingHr: Int = 0,
+    val hrvMs: Float = 0f,
+    val proteinG: Float = 0f,
+    val carbsG: Float = 0f,
+    val fatG: Float = 0f,
+    val mealsCount: Int = 0,
+    val workouts: List<WorkoutBrief> = emptyList(),
+    val moodNote: String = "",
+    /** Hay comida registrada suficiente para fiarse del balance (y no es hoy, que está a medias). */
+    val intakeComplete: Boolean = false,
+    val isToday: Boolean = false,
 ) {
+    /** Sueño ligero = total − profundo − REM (cuando hay fases). */
+    val sleepLightHours: Float get() = if (sleepDeepHours + sleepRemHours > 0f) (sleepHours - sleepDeepHours - sleepRemHours).coerceAtLeast(0f) else 0f
     val balanceKcal: Float? get() = if (intakeKcal > 0f) intakeKcal - expenditureKcal else null
     val hasData: Boolean get() = dayScore != null || trained || weightKg != null || mood != null
 }
@@ -34,6 +55,9 @@ enum class CalendarMetric(val label: String) {
     RECORDATORIOS("Recordatorios"),
     ANIMO("Ánimo"),
 }
+
+/** Resumen de un entreno para el detalle del día. */
+data class WorkoutBrief(val type: String, val minutes: Int, val kcal: Float, val avgHr: Int, val maxHr: Int, val title: String?)
 
 data class StreakInfo(val current: Int, val longest: Int, val wildcardUsedThisWeek: Boolean)
 

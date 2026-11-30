@@ -14,14 +14,14 @@ class ProgressTest {
         val entries = (30 downTo 0).map { today.minusDays(it.toLong()) to 80f }.toMutableList()
         entries[entries.lastIndex] = today to 82f            // +2 kg de golpe hoy
         val t = WeightTrend.trend(entries, today)
-        assertEquals(80.2f, t.last().trend, 0.01f)           // la tendencia solo sube 0,2
+        assertTrue("tendencia ${t.last().trend}", t.last().trend < 80.6f)   // un pesaje raro apenas la mueve
     }
 
     @Test fun pesarseCadaPocosDiasNoRetrasaLaTendencia() {
         val entries = (40 downTo 0 step 4).map { d -> today.minusDays(d.toLong()) to (82f - (40 - d) * 0.1f) }
         val t = WeightTrend.trend(entries, today)
         assertEquals(78f, entries.last().second, 0.01f)
-        assertTrue("tendencia ${t.last().trend}", t.last().trend < 78.9f)
+        assertEquals(78f, t.last().trend, 0.2f)              // pasa por los pesajes, sin retraso
     }
 
     @Test fun ritmoYFechaEstimada() {
