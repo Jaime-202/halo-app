@@ -83,7 +83,17 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.isReturnDefaultValues = true
         // Robolectric: usar Android 13 (sus imágenes de sistema se descargan sin límites)
-        unitTests.all { it.systemProperty("robolectric.enabledSdks", "33") }
+        unitTests.all {
+            it.systemProperty("robolectric.enabledSdks", "33")
+            // Las pruebas de pantallas (Robolectric) necesitan más memoria que los 512 MB por defecto
+            it.maxHeapSize = "2g"
+            // Si una prueba falla, que el motivo completo salga en el registro (también en GitHub)
+            it.testLogging {
+                events("failed")
+                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                showStandardStreams = false
+            }
+        }
     }
 
     kotlinOptions {
