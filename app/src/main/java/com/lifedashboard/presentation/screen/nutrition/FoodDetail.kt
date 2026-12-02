@@ -58,6 +58,8 @@ internal fun portionsFor(food: FoodCatalogItem): List<Pair<String, Float>> = bui
         add(food.servingDescription.ifBlank { "1 ración" }.let { if (it.length > 18) "1 ración" else it } to s)
         add("2 raciones" to s * 2)
     }
+    // Raciones caseras según el alimento (cucharada, puñado, vaso, pieza…)
+    addAll(com.lifedashboard.domain.food.HouseholdPortions.forFood(food.name).map { (l, g) -> "$l · ${g.roundToInt()} g" to g })
     add("100 g" to 100f)
     if (s != 50f && s < 100f) add("50 g" to 50f)
 }.distinctBy { it.second }

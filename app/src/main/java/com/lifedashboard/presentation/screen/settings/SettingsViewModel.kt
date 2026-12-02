@@ -89,6 +89,7 @@ data class SettingsState(
     val dailyReminders: Boolean = true,
     val hydrationReminder: Boolean = false,
     val writeHealthConnect: Boolean = false,
+    val proteinReminder: Boolean = false,
     val inactivityAlerts: Boolean = false,
     val eveningReview: Boolean = true,
     val aiStyle: String = "CIENTIFICO",
@@ -159,6 +160,7 @@ class SettingsViewModel @Inject constructor(
                     dailyReminders       = goals.dailyReminders,
                     hydrationReminder    = goals.hydrationReminder,
                     writeHealthConnect   = goals.writeHealthConnect,
+                    proteinReminder      = goals.proteinReminder,
                     inactivityAlerts     = goals.inactivityAlerts,
                     eveningReview        = goals.eveningReview,
                     aiStyle              = goals.aiStyle,
@@ -371,6 +373,13 @@ class SettingsViewModel @Inject constructor(
             } else {
                 scheduler.cancelDailySummaryReminder()
             }
+        }
+    }
+
+    fun toggleProteinReminder(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferences.updateProteinReminder(enabled)
+            if (enabled) scheduler.scheduleProteinReminder() else scheduler.cancelProteinReminder()
         }
     }
 
@@ -610,6 +619,7 @@ class SettingsViewModel @Inject constructor(
             userPreferences.clearAll()
             com.lifedashboard.core.crash.CrashReporter.clear(context)
             java.io.File(context.filesDir, "progress").deleteRecursively()
+            java.io.File(context.filesDir, "meal_photos").deleteRecursively()
             kotlinx.coroutines.withContext(Dispatchers.Main) {
                 Toast.makeText(context, "Datos borrados. Reiniciando Halo…", Toast.LENGTH_SHORT).show()
             }

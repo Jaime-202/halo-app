@@ -93,6 +93,25 @@ object NotificationHelper {
         }
     }
 
+    /** Aviso de proteína por la tarde. Al tocarlo se abre Añadir comida. */
+    fun showProteinReminder(context: Context, missingG: Int) {
+        createChannels(context)
+        if (!hasPostNotificationPermission(context)) return
+        val open = PendingIntent.getActivity(context, 4101, Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("halo.shortcut", "add_food")
+        }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(context, CHANNEL_DAILY_ID)
+            .setSmallIcon(com.lifedashboard.R.drawable.ic_launcher_monochrome)
+            .setContentTitle("Te faltan $missingG g de proteína")
+            .setContentText("Una ración de pollo, atún, huevos o yogur griego en la merienda o la cena te acerca al objetivo.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("Una ración de pollo, atún, huevos o yogur griego en la merienda o la cena te acerca al objetivo."))
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+        try { NotificationManagerCompat.from(context).notify(4100, n) } catch (_: SecurityException) { }
+    }
+
     /** Aviso de agua con botones para sumar sin abrir la app. */
     fun showWaterReminder(context: Context, drunkMl: Int, targetMl: Int) {
         createChannels(context)

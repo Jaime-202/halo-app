@@ -2,6 +2,7 @@ package com.lifedashboard.presentation.screen.nutrition
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -213,4 +214,40 @@ private fun NumberField(label: String, value: String, modifier: Modifier = Modif
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier,
     )
+}
+
+
+/** Copiar lo apuntado en cualquier día (entero o un momento) al día que estás viendo. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CopyFromDayDialog(target: java.time.LocalDate, onCopy: (java.time.LocalDate, String?) -> Unit, onDismiss: () -> Unit) {
+    val zone = java.time.ZoneOffset.UTC
+    val picker = rememberDatePickerState(
+        initialSelectedDateMillis = target.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) =
+                java.time.Instant.ofEpochMilli(utcTimeMillis).atZone(zone).toLocalDate().let { it != target && !it.isAfter(java.time.LocalDate.now()) }
+        },
+    )
+    var meal by remember { mutableStateOf<String?>(null) }
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(enabled = picker.selectedDateMillis != null, onClick = {
+                picker.selectedDateMillis?.let { onCopy(java.time.Instant.ofEpochMilli(it).atZone(zone).toLocalDate(), meal) }
+            }) { Text("Copiar", color = Ion) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = TextMute) } },
+        colors = DatePickerDefaults.colors(containerColor = Panel),
+    ) {
+        Column {
+            DatePicker(state = picker, showModeToggle = false, title = { Text("Copiar de…", color = TextMute, modifier = Modifier.padding(start = 24.dp, top = 16.dp)) },
+                colors = DatePickerDefaults.colors(containerColor = Panel, selectedDayContainerColor = Ion, selectedDayContentColor = OnAccent, todayDateBorderColor = Ion))
+            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (listOf<String?>(null) + MealSectionType.entries.map { it.key }).forEach { k ->
+                    FilterChip(selected = meal == k, onClick = { meal = k }, label = { Text(k?.let { MealSectionType.labelFor(it) } ?: "Todo el día") })
+                }
+            }
+        }
+    }
 }

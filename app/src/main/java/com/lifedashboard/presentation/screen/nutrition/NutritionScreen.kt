@@ -132,6 +132,34 @@ fun NutritionScreen(
             }
     }
 
+    var aiBasket by remember { mutableStateOf<List<BasketItem>>(emptyList()) }
+
+    // Escanear varios productos seguidos: cada uno va a la cesta y el escáner se vuelve a abrir.
+    // Al cerrar el escáner, se abre Añadir con todo lo escaneado para revisarlo.
+    val scope = rememberCoroutineScope()
+    var scanBasket by remember { mutableStateOf<List<BasketItem>>(emptyList()) }
+    fun finishScan(type: String) {
+        if (scanBasket.isNotEmpty()) { aiBasket = scanBasket; scanBasket = emptyList(); selectedMealTypeForAdd = type; showSearchDialog = true }
+    }
+    fun scanMany(type: String, start: List<BasketItem>? = null) {
+        if (start != null) scanBasket = start
+        selectedMealTypeForAdd = type
+        GmsBarcodeScanning.getClient(context).startScan()
+            .addOnSuccessListener { barcode ->
+                val code = barcode.rawValue ?: return@addOnSuccessListener finishScan(type)
+                scope.launch {
+                    val item = viewModel.findByBarcode(code)
+                    if (item != null) {
+                        scanBasket = scanBasket + BasketItem(item, item.servingSizeGrams.takeIf { it > 0f } ?: 100f)
+                        Toast.makeText(context, "${item.name} a la cesta (${scanBasket.size}). Escanea el siguiente o cierra.", Toast.LENGTH_SHORT).show()
+                    } else Toast.makeText(context, "Código $code no encontrado. Escanea el siguiente o cierra.", Toast.LENGTH_SHORT).show()
+                    scanMany(type)
+                }
+            }
+            .addOnCanceledListener { finishScan(type) }
+            .addOnFailureListener { finishScan(type) }
+    }
+
     // Acciones pedidas desde el botón "+" de la barra Órbita
     val pendingAction by com.lifedashboard.presentation.quicklog.QuickActionBus.pending.collectAsStateWithLifecycle()
     LaunchedEffect(pendingAction) {
@@ -147,7 +175,12 @@ fun NutritionScreen(
         }
     }
 
-    var aiBasket by remember { mutableStateOf<List<BasketItem>>(emptyList()) }
+    var showCopyFromDay by remember { mutableStateOf(false) }
+    if (showCopyFromDay) CopyFromDayDialog(
+        target = state.selectedDate,
+        onCopy = { day, type -> viewModel.copyFromDate(day, type); showCopyFromDay = false },
+        onDismiss = { showCopyFromDay = false },
+    )
 
     // Dictado: lo dicho pasa a "Describir" (con Gemini o con el análisis sin conexión)
     var voiceMealType by remember { mutableStateOf("COMIDA") }
@@ -203,7 +236,12 @@ fun NutritionScreen(
             onAnalyze = { viewModel.analyzeStagedPhoto() },
             onItemChange = { idx, item -> viewModel.updateAiResultItem(idx, item) },
             onItemDelete = { idx -> viewModel.removeAiResultItem(idx) },
-            onConfirm = { items, type -> aiBasket = viewModel.aiItemsToBasket(items); viewModel.clearStagedPhoto(); selectedMealTypeForAdd = type; showSearchDialog = true },
+            onConfirm = { items, type ->
+                // La foto del plato se guarda y aparece en lo registrado
+                val photo = state.stagedBitmap?.let { viewModel.saveMealPhoto(it) }
+                aiBasket = viewModel.aiItemsToBasket(items).map { b -> if (photo != null) b.copy(food = b.food.copy(imageUrl = photo)) else b }
+                viewModel.clearStagedPhoto(); selectedMealTypeForAdd = type; showSearchDialog = true
+            },
             onDismiss = { viewModel.clearStagedPhoto() }
         )
     }
@@ -332,7 +370,7 @@ fun NutritionScreen(
             onAddBasket = { items, type -> viewModel.addBasket(items, type) },
             onAddSavedMeal = { saved, type -> viewModel.addSavedMeal(saved, type); showSearchDialog = false },
             onToggleFavorite = { viewModel.toggleFavorite(it) },
-            onScan = { type -> showSearchDialog = false; launchBarcodeScanner(type) },
+            onScan = { type, basket -> showSearchDialog = false; scanMany(type, basket) },
             onPhoto = { type -> showSearchDialog = false; selectedMealTypeForAdd = type; cameraLauncher.launch(null) },
             onLabel = { showSearchDialog = false; labelLauncher.launch(null) },
             onDescribe = { type -> showSearchDialog = false; selectedMealTypeForAdd = type; viewModel.openTextAiDialog(type) },
@@ -459,7 +497,7 @@ fun NutritionScreen(
             onAddBasket = { items, t -> viewModel.addToPlan(items, t, date) },
             onAddSavedMeal = { saved, t -> viewModel.addToPlan(viewModel.savedMealBasket(saved), t, date); planTarget = null },
             onToggleFavorite = { viewModel.toggleFavorite(it) },
-            onScan = { t -> planTarget = null; launchBarcodeScanner(t) },
+            onScan = { t, _ -> planTarget = null; launchBarcodeScanner(t) },
             onPhoto = { t -> planTarget = null; selectedMealTypeForAdd = t; cameraLauncher.launch(null) },
             onLabel = { planTarget = null; labelLauncher.launch(null) },
             onDescribe = { t -> planTarget = null; viewModel.openTextAiDialog(t) },
@@ -519,6 +557,7 @@ fun NutritionScreen(
             calculator = { viewModel.setCalculatorDialogVisible(true) },
             gemini = { showApiKeyModal = true },
             ideas = { viewModel.openIdeas(it) },
+            copyFromDay = { showCopyFromDay = true },
         )
     )
     }

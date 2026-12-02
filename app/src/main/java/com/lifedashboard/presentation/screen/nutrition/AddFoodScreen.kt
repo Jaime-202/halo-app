@@ -58,7 +58,7 @@ internal fun AddFoodScreen(
     onAddBasket: (List<BasketItem>, String) -> Unit,
     onAddSavedMeal: (SavedMealEntity, String) -> Unit,
     onToggleFavorite: (FoodCatalogItem) -> Unit,
-    onScan: (String) -> Unit,
+    onScan: (mealType: String, basket: List<BasketItem>) -> Unit,
     onPhoto: (String) -> Unit,
     onLabel: () -> Unit,
     onDescribe: (String) -> Unit,
@@ -141,7 +141,7 @@ internal fun AddFoodScreen(
 
             // Accesos: código, foto, etiqueta, describir
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Quick(Icons.Outlined.QrCodeScanner, "Código", Modifier.weight(1f)) { onScan(mealType) }
+                Quick(Icons.Outlined.QrCodeScanner, "Código", Modifier.weight(1f)) { onScan(mealType, basket.toList()) }
                 Quick(Icons.Outlined.PhotoCamera, "Foto", Modifier.weight(1f)) { onPhoto(mealType) }
                 Quick(Icons.Outlined.DocumentScanner, "Etiqueta", Modifier.weight(1f)) { onLabel() }
                 Quick(Icons.Outlined.AutoAwesome, "Describir", Modifier.weight(1f)) { onDescribe(mealType) }

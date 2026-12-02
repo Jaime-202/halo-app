@@ -308,6 +308,13 @@ internal fun AutoRemindersSection(state: SettingsState, viewModel: SettingsViewM
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         SwitchSettingItem(
+            title           = "Aviso de proteína",
+            subtitle        = "Por la tarde, una vez, si llevas menos de la mitad de tu objetivo",
+            checked         = state.proteinReminder,
+            onCheckedChange = { viewModel.toggleProteinReminder(it) }
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SwitchSettingItem(
             title           = "Resumen semanal",
             subtitle        = "El domingo a las 20:00: tu semana y una conclusión de tus datos",
             checked         = state.weeklySummary,

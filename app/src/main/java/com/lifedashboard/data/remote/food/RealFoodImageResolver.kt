@@ -189,6 +189,8 @@ object RealFoodImageResolver {
      * 3. Si es genérico o cualquier otro, busca una foto culinaria de alta resolución probada.
      */
     fun resolve(name: String, brand: String? = null, providedUrl: String? = null): String? {
+        // Foto propia del plato guardada en la app
+        if (!providedUrl.isNullOrBlank() && providedUrl.startsWith("file:")) return providedUrl
         if (!providedUrl.isNullOrBlank() && providedUrl.startsWith("http")) {
             val sanitized = providedUrl.replace("http://", "https://")
             // Aceptar fotos de Mercadona CDN o Unsplash directamente

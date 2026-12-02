@@ -94,6 +94,7 @@ internal class NutritionHomeActions(
     val calculator: () -> Unit,
     val gemini: () -> Unit,
     val ideas: (String) -> Unit = {},
+    val copyFromDay: () -> Unit = {},
 )
 
 /** Colores de cada momento del día en la barra de calorías. */
@@ -207,6 +208,7 @@ private fun HomeHeader(state: NutritionUiState, showWeek: Boolean, onWeek: () ->
             IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Más opciones", tint = TextHigh) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Panel) {
                 MenuRow(Icons.Outlined.ContentCopy, "Copiar todo lo de ayer") { menu = false; a.copyYesterday() }
+                MenuRow(Icons.Outlined.EventRepeat, "Copiar de otro día…") { menu = false; a.copyFromDay() }
                 MenuRow(Icons.Outlined.BookmarkAdd, "Guardar una comida") { menu = false; a.saveMeal() }
                 HorizontalDivider(color = Line)
                 MenuRow(Icons.Outlined.Tune, "Objetivos y macros") { menu = false; a.targets() }

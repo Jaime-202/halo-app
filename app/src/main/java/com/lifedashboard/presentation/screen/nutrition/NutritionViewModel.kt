@@ -20,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
@@ -471,6 +472,41 @@ class NutritionViewModel @Inject constructor(
     }
 
     /** Repite lo que comiste ayer en ese mismo momento del día. */
+    /** Busca un producto por código (catálogo, productos guardados u Open Food Facts). */
+    suspend fun findByBarcode(code: String): FoodCatalogItem? = withContext(Dispatchers.IO) { repository.findFoodByBarcode(code) }
+
+    /** Copia lo apuntado en [from] (todo el día o un momento) al día que estás viendo. */
+    fun copyFromDate(from: LocalDate, mealType: String?) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val zone = ZoneId.systemDefault()
+            val start = from.atStartOfDay(zone).toInstant().toEpochMilli()
+            val end = from.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+            val src = repository.mealsBetween(start, end).filter { mealType == null || it.mealType == mealType }
+            val fmt = java.time.format.DateTimeFormatter.ofPattern("EEEE d", java.util.Locale("es", "ES"))
+            if (src.isEmpty()) {
+                _uiState.update { it.copy(libraryMessage = "El ${from.format(fmt)} no hay nada apuntado" + (mealType?.let { t -> " en ${MealSectionType.labelFor(t).lowercase()}" } ?: "")) }
+                return@launch
+            }
+            val day = _uiState.value.selectedDate.atStartOfDay(zone).toInstant().toEpochMilli()
+            val now = System.currentTimeMillis()
+            val ids = repository.insertMeals(src.map { it.copy(id = 0, dateMillis = day, createdAt = now) })
+            offerUndo("${src.size} ${if (src.size == 1) "alimento copiado" else "alimentos copiados"} del ${from.format(fmt)}") { ids.forEach { repository.deleteMeal(it) } }
+        }
+    }
+
+    /**
+     * Guarda la foto del plato (reducida) en la app y devuelve su dirección, para que las
+     * comidas registradas por foto la muestren en el historial.
+     */
+    fun saveMealPhoto(bitmap: android.graphics.Bitmap): String? = try {
+        val dir = java.io.File(context.filesDir, "meal_photos").apply { mkdirs() }
+        val scale = 900f / maxOf(bitmap.width, bitmap.height)
+        val bmp = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt(), true) else bitmap
+        val f = java.io.File(dir, "plato-${System.currentTimeMillis()}.jpg")
+        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+        android.net.Uri.fromFile(f).toString()
+    } catch (e: Exception) { null }
+
     fun repeatYesterday(mealType: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val zone = ZoneId.systemDefault()

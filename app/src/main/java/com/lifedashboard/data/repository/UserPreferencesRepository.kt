@@ -55,7 +55,8 @@ data class UserGoals(
     val homeMetrics: String = "PASOS,SUENO,PROTEINA,AGUA",  // 4 métricas de la pantalla Hoy
     val weeklySummary: Boolean = true,                        // resumen de los domingos
     val targetWeightKg: Float = 0f,                           // 0 = sin peso objetivo
-    val writeHealthConnect: Boolean = false                   // guardar comida, peso y agua en Health Connect
+    val writeHealthConnect: Boolean = false,                  // guardar comida, peso y agua en Health Connect
+    val proteinReminder: Boolean = false                      // aviso de proteína por la tarde
 )
 
 @Singleton
@@ -87,6 +88,7 @@ class UserPreferencesRepository @Inject constructor(
         val GEMINI_API_KEY         = stringPreferencesKey("gemini_api_key")
         val TARGET_WEIGHT_KG       = floatPreferencesKey("target_weight_kg")
         val WRITE_HEALTH_CONNECT   = booleanPreferencesKey("write_health_connect")
+        val PROTEIN_REMINDER       = booleanPreferencesKey("protein_reminder")
         val GEMINI_MODEL           = stringPreferencesKey("gemini_model")
         val BEDTIME_REMINDER       = booleanPreferencesKey("bedtime_reminder_enabled")
         val WAKE_UP_HOUR           = intPreferencesKey("wake_up_hour")
@@ -156,7 +158,8 @@ class UserPreferencesRepository @Inject constructor(
                 homeMetrics          = prefs[Keys.HOME_METRICS] ?: "PASOS,SUENO,PROTEINA,AGUA",
                 weeklySummary        = prefs[Keys.WEEKLY_SUMMARY] ?: true,
                 targetWeightKg       = prefs[Keys.TARGET_WEIGHT_KG] ?: 0f,
-                writeHealthConnect   = prefs[Keys.WRITE_HEALTH_CONNECT] ?: false
+                writeHealthConnect   = prefs[Keys.WRITE_HEALTH_CONNECT] ?: false,
+                proteinReminder      = prefs[Keys.PROTEIN_REMINDER] ?: false
             )
         }
 
@@ -348,6 +351,10 @@ class UserPreferencesRepository @Inject constructor(
         context.dataStore.edit { prefs ->
             prefs[Keys.WATER_TARGET_ML] = targetMl
         }
+    }
+
+    suspend fun updateProteinReminder(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.PROTEIN_REMINDER] = enabled }
     }
 
     suspend fun updateWriteHealthConnect(enabled: Boolean) {

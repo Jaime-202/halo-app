@@ -37,6 +37,7 @@ class WorkManagerScheduler @Inject constructor(
             if (g.dailyReminders) scheduleDailySummaryReminder() else cancelDailySummaryReminder()
             if (g.eveningReview) scheduleEveningReviewReminder() else cancelEveningReviewReminder()
             if (g.hydrationReminder) scheduleHydrationReminder() else cancelHydrationReminder()
+            if (g.proteinReminder) scheduleProteinReminder() else cancelProteinReminder()
             if (g.weeklySummary) scheduleWeeklySummary() else cancelWeeklySummary()
         }
     }
@@ -180,6 +181,14 @@ class WorkManagerScheduler @Inject constructor(
     fun cancelWeeklySummary() {
         workManager.cancelUniqueWork(WeeklySummaryWorker.WORK_NAME)
     }
+
+    /** Aviso de proteína: se comprueba cada hora y avisa como mucho una vez al día. */
+    fun scheduleProteinReminder() {
+        val request = androidx.work.PeriodicWorkRequestBuilder<ProteinReminderWorker>(1, java.util.concurrent.TimeUnit.HOURS).build()
+        workManager.enqueueUniquePeriodicWork(ProteinReminderWorker.WORK_NAME, androidx.work.ExistingPeriodicWorkPolicy.KEEP, request)
+    }
+
+    fun cancelProteinReminder() = workManager.cancelUniqueWork(ProteinReminderWorker.WORK_NAME)
 
     fun cancelHydrationReminder() {
         workManager.cancelUniqueWork(HydrationReminderWorker.WORK_NAME)
