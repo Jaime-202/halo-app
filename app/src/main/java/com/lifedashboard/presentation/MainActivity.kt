@@ -178,6 +178,8 @@ private fun LifeDashboardApp() {
             }
             "weight" -> weightDialogKg = quickLog.currentWeight()
             "week_review" -> navController.navigate(Screen.Progress.createRoute("SEMANA")) { launchSingleTop = true }
+            "progress_weight" -> navController.navigate(Screen.Progress.createRoute("PESO")) { launchSingleTop = true }
+            "progress_sleep" -> navController.navigate(Screen.Progress.createRoute("SUENO")) { launchSingleTop = true }
         }
         if (shortcut != null) ShortcutBus.pending.value = null
     }

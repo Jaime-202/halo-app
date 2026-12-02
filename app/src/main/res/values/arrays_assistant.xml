@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Frases que entiende el Asistente de Google para abrir cada función de Halo -->
+<resources>
+    <string-array name="assistant_food">
+        <item>añadir comida</item><item>apuntar comida</item><item>comida</item><item>registrar comida</item>
+    </string-array>
+    <string-array name="assistant_water">
+        <item>agua</item><item>añadir agua</item><item>un vaso de agua</item><item>beber agua</item>
+    </string-array>
+    <string-array name="assistant_weight">
+        <item>pesarme</item><item>peso</item><item>registrar peso</item><item>apuntar peso</item>
+    </string-array>
+    <string-array name="assistant_week">
+        <item>resumen de la semana</item><item>mi semana</item><item>revisión semanal</item><item>progreso</item>
+    </string-array>
+</resources>

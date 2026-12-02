@@ -46,6 +46,9 @@ class WidgetUpdateWorker @AssistedInject constructor(
                     // 1. Actualización nativa de Glance
                     LifeDashboard2x2Widget().updateAll(context)
                     LifeDashboardWidget().updateAll(context)
+                    HaloMacrosWidget().updateAll(context)
+                    HaloSleepWidget().updateAll(context)
+                    HaloWeightWidget().updateAll(context)
                     Log.d(TAG, "Widgets de Glance actualizados con updateAll()")
                 } catch (e: Exception) {
                     Log.w(TAG, "Fallo updateAll() en Glance: ${e.message}")
@@ -56,7 +59,10 @@ class WidgetUpdateWorker @AssistedInject constructor(
                     val appWidgetManager = AppWidgetManager.getInstance(context)
                     val receivers = listOf(
                         LifeDashboard2x2WidgetReceiver::class.java,
-                        LifeDashboardWidgetReceiver::class.java
+                        LifeDashboardWidgetReceiver::class.java,
+                        HaloMacrosWidgetReceiver::class.java,
+                        HaloSleepWidgetReceiver::class.java,
+                        HaloWeightWidgetReceiver::class.java,
                     )
                     receivers.forEach { receiverClass ->
                         val component = ComponentName(context, receiverClass)

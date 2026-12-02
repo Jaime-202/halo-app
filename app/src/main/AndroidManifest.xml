@@ -79,7 +79,8 @@
         <!-- Widget Halo · Anillo (2x2) -->
         <receiver
             android:name=".presentation.widget.LifeDashboard2x2WidgetReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_2x2_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -91,7 +92,8 @@
         <!-- Widget Halo · Hoy (4x2) -->
         <receiver
             android:name=".presentation.widget.LifeDashboardWidgetReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_expanded_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -117,6 +119,43 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
+        </receiver>
+
+        <!-- Widgets Halo · Comida, Sueño y Peso -->
+        <receiver
+            android:name=".presentation.widget.HaloMacrosWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_macros_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/halo_widget_macros" />
+        </receiver>
+
+        <receiver
+            android:name=".presentation.widget.HaloSleepWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_sleep_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/halo_widget_sleep" />
+        </receiver>
+
+        <receiver
+            android:name=".presentation.widget.HaloWeightWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_weight_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/halo_widget_weight" />
         </receiver>
 
         <!-- ─── Botón de agua en los ajustes rápidos ─── -->

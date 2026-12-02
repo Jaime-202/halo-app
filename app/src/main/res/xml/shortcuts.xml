@@ -1,11 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Asistente de Google: "Hey Google, abre agua en Halo", "añadir comida en Halo"… -->
+    <capability android:name="actions.intent.OPEN_APP_FEATURE">
+        <intent android:action="com.lifedashboard.SHORTCUT" android:targetPackage="com.lifedashboard"
+            android:targetClass="com.lifedashboard.presentation.MainActivity">
+            <parameter android:name="feature" android:key="halo.shortcut" />
+        </intent>
+    </capability>
+
     <shortcut android:shortcutId="add_food" android:enabled="true" android:icon="@drawable/ic_shortcut_food"
         android:shortcutShortLabel="@string/shortcut_food_short" android:shortcutLongLabel="@string/shortcut_food_long">
         <intent android:action="com.lifedashboard.SHORTCUT" android:targetPackage="com.lifedashboard"
             android:targetClass="com.lifedashboard.presentation.MainActivity">
             <extra android:name="halo.shortcut" android:value="add_food" />
         </intent>
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding android:key="feature" android:value="@array/assistant_food" />
+        </capability-binding>
     </shortcut>
     <shortcut android:shortcutId="water" android:enabled="true" android:icon="@drawable/ic_shortcut_water"
         android:shortcutShortLabel="@string/shortcut_water_short" android:shortcutLongLabel="@string/shortcut_water_long">
@@ -13,6 +24,9 @@
             android:targetClass="com.lifedashboard.presentation.MainActivity">
             <extra android:name="halo.shortcut" android:value="water" />
         </intent>
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding android:key="feature" android:value="@array/assistant_water" />
+        </capability-binding>
     </shortcut>
     <shortcut android:shortcutId="weight" android:enabled="true" android:icon="@drawable/ic_shortcut_weight"
         android:shortcutShortLabel="@string/shortcut_weight_short" android:shortcutLongLabel="@string/shortcut_weight_long">
@@ -20,5 +34,18 @@
             android:targetClass="com.lifedashboard.presentation.MainActivity">
             <extra android:name="halo.shortcut" android:value="weight" />
         </intent>
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding android:key="feature" android:value="@array/assistant_weight" />
+        </capability-binding>
+    </shortcut>
+    <shortcut android:shortcutId="week_review" android:enabled="true" android:icon="@drawable/ic_shortcut_week"
+        android:shortcutShortLabel="@string/shortcut_week_short" android:shortcutLongLabel="@string/shortcut_week_long">
+        <intent android:action="com.lifedashboard.SHORTCUT" android:targetPackage="com.lifedashboard"
+            android:targetClass="com.lifedashboard.presentation.MainActivity">
+            <extra android:name="halo.shortcut" android:value="week_review" />
+        </intent>
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding android:key="feature" android:value="@array/assistant_week" />
+        </capability-binding>
     </shortcut>
 </shortcuts>

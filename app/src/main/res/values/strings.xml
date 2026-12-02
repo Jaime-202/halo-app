@@ -16,4 +16,12 @@
     <string name="shortcut_weight_short">Pesarme</string>
     <string name="shortcut_weight_long">Registrar peso</string>
     <string name="water_added">+250 ml de agua</string>
+    <string name="widget_macros_name">Halo · Comida</string>
+    <string name="widget_macros_description">Calorías que te quedan y proteína, hidratos y grasa del día</string>
+    <string name="widget_sleep_name">Halo · Sueño</string>
+    <string name="widget_sleep_description">Horas, horario y fases de tu sueño de anoche</string>
+    <string name="widget_weight_name">Halo · Peso</string>
+    <string name="widget_weight_description">Tendencia de tu peso del último mes y botón para pesarte</string>
+    <string name="shortcut_week_short">Mi semana</string>
+    <string name="shortcut_week_long">Resumen de la semana</string>
 </resources>
