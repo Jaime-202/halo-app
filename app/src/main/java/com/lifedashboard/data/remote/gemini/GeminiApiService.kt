@@ -32,6 +32,36 @@ class GeminiApiService @Inject constructor(
         return generateLocalHeuristicInsight()
     }
 
+    /**
+     * "Pregúntale a tus datos": envía a Gemini solo el resumen por días (sin nombres de comidas ni notas).
+     * Devuelve el texto de la respuesta o un error legible.
+     */
+    suspend fun askAboutData(prompt: String): Result<String> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val goals = userPreferences.userGoals.first()
+        val apiKey = goals.geminiApiKey.ifBlank {
+            BuildConfig.GEMINI_API_KEY.takeIf { it.isNotBlank() && !it.contains("PEGA_AQUI") } ?: ""
+        }
+        if (apiKey.isBlank()) return@withContext Result.failure(IllegalStateException(
+            "Añade tu clave gratuita de Google Gemini en Ajustes → Gemini para hacer preguntas."))
+        var lastError = "Gemini no respondió"
+        for (modelName in GeminiModelManager.getCandidateModels(apiKey, goals.geminiModel)) {
+            try {
+                val model = GenerativeModel(
+                    modelName = modelName,
+                    apiKey = apiKey,
+                    generationConfig = generationConfig { temperature = 0.3f; maxOutputTokens = 1024 },
+                )
+                val text = model.generateContent(prompt).text?.trim().orEmpty()
+                if (text.isNotBlank()) return@withContext Result.success(text.replace(Regex("(?m)^#+\\s*"), "").replace("**", ""))
+            } catch (e: Exception) {
+                lastError = GeminiModelManager.extractCleanErrorMessage(e.message ?: "")
+                Log.w(TAG, "askAboutData con $modelName: ${e.message}")
+                if ((e.message ?: "").contains("quota", true)) break
+            }
+        }
+        Result.failure(Exception(lastError))
+    }
+
     private suspend fun generateLocalHeuristicInsight(): String {
         try {
             val healthList = healthDao.getLastNDays(7)

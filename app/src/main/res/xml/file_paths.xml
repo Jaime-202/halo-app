@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Solo la carpeta temporal de la cámara (fotos de progreso antes de guardarlas en la app). -->
+<!-- Carpetas temporales: cámara (fotos de progreso) e informes PDF para compartir. -->
 <paths>
     <cache-path name="camera" path="camera/" />
+    <cache-path name="reports" path="reports/" />
 </paths>

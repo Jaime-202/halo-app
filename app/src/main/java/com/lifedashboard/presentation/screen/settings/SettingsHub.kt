@@ -46,7 +46,7 @@ enum class SettingsPage(val title: String) {
     TEMA("Apariencia"),
     CONEXIONES("Conexiones"),
     GEMINI("Gemini"),
-    DATOS("Copia y exportación"),
+    DATOS("Datos y privacidad"),
     ACERCA("Acerca de Halo"),
 }
 

@@ -754,7 +754,44 @@ internal fun DataSection(state: SettingsState, viewModel: SettingsViewModel, act
     val context = LocalContext.current
     // ─── Gestión de Datos & Privacidad ─────────────────────────────────
     SectionHeader("Datos")
+    val tools: com.lifedashboard.presentation.screen.insights.DataToolsViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    var showReport by remember { mutableStateOf(false) }
+    var showAsk by remember { mutableStateOf(false) }
     SettingsCard {
+        SwitchSettingItem(
+            title           = "Bloqueo con huella",
+            subtitle        = com.lifedashboard.core.security.AppLock.unavailableReason(context)
+                ?: "Pide tu huella o el PIN del móvil al abrir Halo y tras un minuto fuera",
+            checked         = state.appLock,
+            onCheckedChange = { on ->
+                val activity = context as? androidx.fragment.app.FragmentActivity
+                when {
+                    !on -> viewModel.setAppLock(false)
+                    activity == null -> Unit
+                    com.lifedashboard.core.security.AppLock.unavailableReason(context) != null ->
+                        android.widget.Toast.makeText(context, com.lifedashboard.core.security.AppLock.unavailableReason(context), android.widget.Toast.LENGTH_LONG).show()
+                    else -> com.lifedashboard.core.security.AppLock.authenticate(activity, title = "Activar el bloqueo",
+                        onSuccess = { viewModel.setAppLock(true) })
+                }
+            }
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SettingsItem(
+            icon      = Icons.Default.Description,
+            iconColor = Ion,
+            title     = "Informe mensual en PDF",
+            subtitle  = "Peso, comida, sueño y actividad del mes para tu nutricionista o médico",
+            trailing  = { TextButton(onClick = { showReport = true }) { Text("Crear", color = Ion, style = MaterialTheme.typography.labelLarge) } }
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SettingsItem(
+            icon      = Icons.Default.AutoAwesome,
+            iconColor = Flux,
+            title     = "Pregúntale a tus datos",
+            subtitle  = "Gemini responde con un resumen de tus últimos 60 días",
+            trailing  = { TextButton(onClick = { showAsk = true }) { Text("Abrir", color = Ion, style = MaterialTheme.typography.labelLarge) } }
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         SettingsItem(
             icon      = Icons.Default.Lock,
             iconColor = Ion,
@@ -845,6 +882,13 @@ internal fun DataSection(state: SettingsState, viewModel: SettingsViewModel, act
                 onDismissRequest = { showPolicy = false },
                 properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
             ) { com.lifedashboard.presentation.screen.privacy.PrivacyScreen(onBack = { showPolicy = false }) }
+        }
+        if (showReport) com.lifedashboard.presentation.screen.insights.MonthReportDialog(tools, onDismiss = { showReport = false })
+        if (showAsk) {
+            androidx.compose.ui.window.Dialog(
+                onDismissRequest = { showAsk = false },
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+            ) { com.lifedashboard.presentation.screen.insights.AskDataScreen(tools, onBack = { showAsk = false }) }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         var confirmWipe by remember { mutableStateOf(false) }

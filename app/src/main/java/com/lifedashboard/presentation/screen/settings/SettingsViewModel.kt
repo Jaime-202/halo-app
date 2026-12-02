@@ -90,6 +90,7 @@ data class SettingsState(
     val hydrationReminder: Boolean = false,
     val writeHealthConnect: Boolean = false,
     val proteinReminder: Boolean = false,
+    val appLock: Boolean = false,
     val inactivityAlerts: Boolean = false,
     val eveningReview: Boolean = true,
     val aiStyle: String = "CIENTIFICO",
@@ -161,6 +162,7 @@ class SettingsViewModel @Inject constructor(
                     hydrationReminder    = goals.hydrationReminder,
                     writeHealthConnect   = goals.writeHealthConnect,
                     proteinReminder      = goals.proteinReminder,
+                    appLock              = goals.appLock,
                     inactivityAlerts     = goals.inactivityAlerts,
                     eveningReview        = goals.eveningReview,
                     aiStyle              = goals.aiStyle,
@@ -374,6 +376,10 @@ class SettingsViewModel @Inject constructor(
                 scheduler.cancelDailySummaryReminder()
             }
         }
+    }
+
+    fun setAppLock(enabled: Boolean) {
+        viewModelScope.launch { userPreferences.updateAppLock(enabled) }
     }
 
     fun toggleProteinReminder(enabled: Boolean) {

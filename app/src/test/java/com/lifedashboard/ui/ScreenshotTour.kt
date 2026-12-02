@@ -224,6 +224,9 @@ class ScreenshotTour {
             compose.onNodeWithText("Mis recordatorios").performClick(); shot("08-ajustes-recordatorios")
             compose.onNodeWithContentDescription("Volver a Ajustes").performClick()
             compose.onNodeWithText("Calorías").performClick(); shot("09-ajustes-calorias")
+            compose.onNodeWithContentDescription("Volver a Ajustes").performClick()
+            compose.onNodeWithText("Datos y privacidad").performScrollTo().performClick(); shot("26-ajustes-datos")
+            compose.onNodeWithText("Abrir").performClick(); waitFor("Pregúntale a tus datos"); shot("27-preguntale")
         }
     }
 }

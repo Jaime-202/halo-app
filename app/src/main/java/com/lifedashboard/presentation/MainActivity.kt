@@ -2,7 +2,6 @@ package com.lifedashboard.presentation
 
 import android.os.Bundle
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -13,6 +12,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import android.os.Build
@@ -36,7 +38,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     @Inject lateinit var workManagerScheduler: WorkManagerScheduler
     @Inject lateinit var userPreferences: com.lifedashboard.data.repository.UserPreferencesRepository
@@ -45,12 +47,19 @@ class MainActivity : ComponentActivity() {
     /** La pantalla de inicio se mantiene hasta leer las preferencias (sin destello negro). */
     @Volatile private var ready = false
 
+    /** Bloqueo con huella: se muestra al abrir y al volver tras un minuto fuera. */
+    private var locked by mutableStateOf(false)
+    private var lockEnabled = false
+    private var backgroundSince = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         splash.setKeepOnScreenCondition { !ready }
         super.onCreate(savedInstanceState)
         lifecycleScope.launch {
-            userPreferences.userGoals.first()
+            val g = userPreferences.userGoals.first()
+            lockEnabled = g.appLock && g.onboardingCompleted
+            if (lockEnabled && savedInstanceState == null) locked = true
             ready = true
             // Avisa al sistema de que la app ya es usable (mejora las optimizaciones de arranque)
             window.decorView.post {
@@ -98,6 +107,9 @@ class MainActivity : ComponentActivity() {
                         com.lifedashboard.presentation.screen.onboarding.OnboardingScreen()
                     else -> LifeDashboardApp()
                 }
+                // Mantener al día si se activa o desactiva desde Ajustes
+                LaunchedEffect(loaded?.appLock) { lockEnabled = loaded?.appLock == true && loaded.onboardingCompleted }
+                if (locked && !policyOnly) LockScreen(onUnlock = ::unlock)
             }
         }
     }
@@ -114,6 +126,22 @@ class MainActivity : ComponentActivity() {
         ShortcutBus.pending.value = id
     }
 
+    private fun unlock() {
+        com.lifedashboard.core.security.AppLock.authenticate(this, onSuccess = { locked = false })
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (com.lifedashboard.core.security.AppLock.shouldRelock(lockEnabled, backgroundSince, System.currentTimeMillis())) locked = true
+        backgroundSince = 0L
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // No contar los giros de pantalla ni el propio diálogo de desbloqueo
+        if (!isChangingConfigurations) backgroundSince = System.currentTimeMillis()
+    }
+
     override fun onPause() {
         com.lifedashboard.core.perf.PerfMonitor.stop(this)
         super.onPause()
@@ -125,6 +153,23 @@ class MainActivity : ComponentActivity() {
         com.lifedashboard.core.util.Today.refresh()
         lifecycleScope.launch(Dispatchers.IO) {
             WidgetUpdateWorker.updateAllWidgets(applicationContext)
+        }
+    }
+}
+
+/** Pantalla que tapa la app hasta desbloquear. Pide la huella sola al aparecer. */
+@Composable
+private fun LockScreen(onUnlock: () -> Unit) {
+    LaunchedEffect(Unit) { onUnlock() }
+    Box(
+        Modifier.fillMaxSize().background(Obsidian)
+            .pointerInput(Unit) { detectTapGestures { } },
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(androidx.compose.material.icons.Icons.Default.Lock, contentDescription = null, tint = Ion, modifier = Modifier.size(40.dp))
+            Text("Halo está bloqueada", color = TextHigh, style = MaterialTheme.typography.titleLarge)
+            Button(onClick = onUnlock, colors = ButtonDefaults.buttonColors(containerColor = Ion, contentColor = OnAccent)) { Text("Desbloquear") }
         }
     }
 }
