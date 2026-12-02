@@ -69,6 +69,8 @@ fun DashboardScreen(
         onNavigateToSettings  = onNavigateToSettings,
         onNavigateToProgress  = onNavigateToProgress,
         syncProblem           = syncProblem?.message,
+        onAcceptStepsGoal     = { viewModel.acceptStepsGoal(it) },
+        onSnoozeGoal          = { viewModel.snoozeGoal() },
         onEditMetrics         = { showEditMetrics = true },
         isRefreshing          = state.isRefreshing,
         onRefresh             = { viewModel.refresh() },
@@ -119,6 +121,8 @@ fun DashboardContent(
     onEditMetrics: () -> Unit = {},
     onNavigateToProgress: (String) -> Unit = {},
     syncProblem: String? = null,
+    onAcceptStepsGoal: (Int) -> Unit = {},
+    onSnoozeGoal: () -> Unit = {},
     onAddWater: () -> Unit = {},
     onSaveMood: (Int, Int) -> Unit = { _, _ -> },
     isRefreshing: Boolean = false,
@@ -162,6 +166,24 @@ fun DashboardContent(
                 com.lifedashboard.presentation.common.components.SkeletonBlock(170.dp)
             } else {
                 HaloHeroCard(state = state, n = numbers, onClick = onNavigateToNutrition)
+                // Por qué tienes ese Halo Score y qué lo subiría
+                val inputs = com.lifedashboard.domain.score.DayInputs(
+                    steps = state.todaySteps, stepsTarget = state.stepsTarget,
+                    sleepHours = state.todaySleepHours, sleepTarget = state.sleepTargetHours,
+                    intakeKcal = numbers.intake.takeIf { it > 0f }, intakeTargetKcal = state.intakeTargetKcal,
+                    remindersDone = state.todayReminders.count { it.isCompleted }, remindersTotal = state.todayReminders.size,
+                    dayInProgress = state.selectedDate == com.lifedashboard.core.util.Today.date.value,
+                )
+                val parts = remember(inputs) { com.lifedashboard.domain.score.DayCoach.breakdown(inputs) }
+                var showScore by remember { mutableStateOf(false) }
+                ScoreWhyRow(numbers.dayScore, parts) { showScore = true }
+                if (showScore && numbers.dayScore != null) ScoreSheet(numbers.dayScore, parts) { showScore = false }
+                // Recomendación del día
+                AdviceCard(com.lifedashboard.domain.score.DayCoach.advice(
+                    java.time.LocalTime.now().hour, numbers.recovery,
+                    state.todaySleepHours, state.sleepTargetHours, state.todaySteps, state.stepsTarget,
+                    state.todayProteinG, state.proteinTargetG, numbers.intake, state.intakeTargetKcal,
+                ))
             }
 
             // 3. Cuatro métricas elegidas por ti
@@ -180,6 +202,19 @@ fun DashboardContent(
                     }
                 }
             )
+
+            // Objetivo de pasos que se ajusta solo
+            if (!state.goalSnoozed) com.lifedashboard.domain.score.DayCoach.stepsSuggestion(state.last14Steps, state.stepsTarget)?.let { s ->
+                GoalSuggestionCard(s, onAccept = { onAcceptStepsGoal(s.proposed) }, onLater = onSnoozeGoal)
+            }
+
+            // Cierre del día, por la noche
+            if (java.time.LocalTime.now().hour >= 20) DayCloseCard(com.lifedashboard.domain.score.DayCoach.dayClose(
+                state.todaySteps, state.stepsTarget, state.todaySleepHours, state.sleepTargetHours,
+                numbers.intake, state.intakeTargetKcal, state.todayProteinG, state.proteinTargetG,
+                state.todayWaterMl, state.waterTargetMl,
+                state.todayReminders.count { it.isCompleted }, state.todayReminders.size, state.workoutDoneToday,
+            ))
 
             // 4. Recordatorios del día
             TodayRemindersCard(
@@ -200,7 +235,7 @@ fun DashboardContent(
 
             // 5. Una sola frase
             syncProblem?.let { SyncProblemCard(it, onRetry = onRefresh, onSettings = onNavigateToSettings) }
-            todayInsight(state, numbers)?.let { InsightLine(it) }
+            
 
             // ── Debajo del pliegue: detalle ──
             // Tarjeta de Evolución y Seguimiento de Peso en el Panel

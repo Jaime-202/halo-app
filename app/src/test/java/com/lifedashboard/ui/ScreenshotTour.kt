@@ -140,6 +140,11 @@ class ScreenshotTour {
         ActivityScenario.launch(MainActivity::class.java).use {
             scenario = it
             waitFor("BALANCE HOY"); shot("01-hoy")
+            compose.onNodeWithText("Por qué tienes", substring = true).performScrollTo()
+            shot("01a-hoy-consejo")
+            compose.onNodeWithText("Por qué tienes", substring = true).performClick(); waitFor("HALO SCORE"); shot("01b-score")
+            compose.onNodeWithText("Entendido").performClick()
+            compose.waitForIdle()
             compose.onNodeWithContentDescription("Comida").performClick(); shot("02-comida")
             compose.onNodeWithText("¿Qué como?").performScrollTo().performClick()
             waitFor("IDEAS PARA"); shot("02l-que-como")

@@ -23,8 +23,8 @@ android {
         applicationId = "com.lifedashboard"
         minSdk = 28          // Health Connect requiere API 28+
         targetSdk = 35
-        versionCode = 11
-        versionName = "2.7.0"
+        versionCode = 12
+        versionName = "2.8.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

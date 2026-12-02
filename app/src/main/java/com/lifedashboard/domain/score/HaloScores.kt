@@ -13,6 +13,8 @@ data class DayInputs(
     val intakeTargetKcal: Float,
     val remindersDone: Int,
     val remindersTotal: Int,
+    /** Hoy, mientras el día sigue: quedarse por debajo del objetivo de comida aún no resta. */
+    val dayInProgress: Boolean = false,
 )
 
 data class RecoveryInputs(
@@ -43,7 +45,7 @@ object HaloScores {
         if (d.sleepHours != null && d.sleepHours > 0f && d.sleepTarget > 0f) parts += (d.sleepHours / d.sleepTarget).coerceAtMost(1f)
         if (d.intakeKcal != null && d.intakeKcal > 0f && d.intakeTargetKcal > 0f) {
             // 100 % si estás dentro de ±10 % del objetivo; baja de forma lineal hasta 0 al ±50 %
-            val dev = abs(d.intakeKcal - d.intakeTargetKcal) / d.intakeTargetKcal
+            val dev = if (d.dayInProgress && d.intakeKcal <= d.intakeTargetKcal) 0f else abs(d.intakeKcal - d.intakeTargetKcal) / d.intakeTargetKcal
             parts += (1f - ((dev - 0.10f) / 0.40f).coerceIn(0f, 1f))
         }
         if (d.remindersTotal > 0) parts += d.remindersDone.toFloat() / d.remindersTotal

@@ -120,6 +120,7 @@ class HistoryRepository @Inject constructor(
                             sleepHours = h?.sleepHours, sleepTarget = goals.sleepTargetHours,
                             intakeKcal = intake.takeIf { it > 0f }, intakeTargetKcal = goals.caloriesTarget,
                             remindersDone = done, remindersTotal = total,
+                            dayInProgress = d == today,
                         )
                     ),
                 )

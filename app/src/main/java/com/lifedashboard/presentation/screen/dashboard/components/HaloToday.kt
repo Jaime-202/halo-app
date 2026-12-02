@@ -75,6 +75,7 @@ fun todayNumbers(state: DashboardUiState): TodayNumbers {
                 sleepHours = state.todaySleepHours, sleepTarget = state.sleepTargetHours,
                 intakeKcal = intake.takeIf { it > 0f }, intakeTargetKcal = state.intakeTargetKcal,
                 remindersDone = done, remindersTotal = state.todayReminders.size,
+                dayInProgress = state.selectedDate == com.lifedashboard.core.util.Today.date.value,
             )
         ),
         recovery = HaloScores.recovery(

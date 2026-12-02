@@ -84,7 +84,10 @@ data class DashboardUiState(
     val homeMetrics: List<String> = listOf("PASOS", "SUENO", "PROTEINA", "AGUA"),
     val isRefreshing: Boolean = false,
     val todayMood: Int? = null,
-    val todayEnergy: Int? = null
+    val todayEnergy: Int? = null,
+    /** Pasos de los 14 días anteriores (para proponer ajustar el objetivo). */
+    val last14Steps: List<Int> = emptyList(),
+    val goalSnoozed: Boolean = false
 )
 
 @HiltViewModel
@@ -114,7 +117,14 @@ class DashboardViewModel @Inject constructor(
     private var todayHealthJob: kotlinx.coroutines.Job? = null
     private var todayMealsJob: kotlinx.coroutines.Job? = null
 
+    private val goalPrefs = context.getSharedPreferences("goal_suggestions", android.content.Context.MODE_PRIVATE)
+
     init {
+        _uiState.update { it.copy(goalSnoozed = goalPrefs.getLong("steps_until", 0L) > java.time.LocalDate.now().toEpochDay()) }
+        healthDao.observeLastNDays(16).onEach { list ->
+            val today = com.lifedashboard.core.util.Today.date.value.toStartOfDayMillis()
+            _uiState.update { it.copy(last14Steps = list.filter { h -> h.dateMillis < today }.sortedByDescending { h -> h.dateMillis }.take(14).map { h -> h.steps }) }
+        }.launchIn(viewModelScope)
         observeUserGoals()
         // Se vuelve a suscribir cada vez que cambia el día (medianoche con la app abierta)
         var previous: LocalDate? = null
@@ -354,6 +364,18 @@ class DashboardViewModel @Inject constructor(
             val dateMillis = _uiState.value.selectedDate.toStartOfDayMillis()
             reminderDao.toggleCompletion(reminderId, dateMillis, isCompleted)
         }
+    }
+
+    /** Acepta la propuesta de objetivo de pasos. */
+    fun acceptStepsGoal(target: Int) {
+        viewModelScope.launch { userPreferences.updateStepsTarget(target) }
+        snoozeGoal(30)
+    }
+
+    /** "Ahora no": no vuelve a proponerlo en [days] días. */
+    fun snoozeGoal(days: Long = 14) {
+        goalPrefs.edit().putLong("steps_until", java.time.LocalDate.now().plusDays(days).toEpochDay()).apply()
+        _uiState.update { it.copy(goalSnoozed = true) }
     }
 
     fun addWeightEntry(weight: Float, note: String?) {
