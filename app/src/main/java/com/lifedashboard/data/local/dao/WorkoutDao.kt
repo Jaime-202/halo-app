@@ -80,6 +80,15 @@ interface WorkoutDao {
     @Query("SELECT * FROM exercise_sets WHERE sessionId IN (:sessionIds) ORDER BY sessionId, exerciseName, setNumber")
     suspend fun getSetsForSessions(sessionIds: List<Long>): List<ExerciseSetEntity>
 
+    /** Todas las series importadas con la fecha de su sesión (para récords y progreso por ejercicio). */
+    @Query("""
+        SELECT s.dateMillis AS dateMillis, e.exerciseName AS exerciseName, e.setNumber AS setNumber,
+               e.reps AS reps, e.weightKg AS weightKg
+        FROM exercise_sets e INNER JOIN workout_sessions s ON e.sessionId = s.id
+        ORDER BY s.dateMillis
+    """)
+    fun observeSetsWithDate(): Flow<List<SetWithDate>>
+
     @Query("SELECT COUNT(*) FROM workout_sessions WHERE sourceFile = 'symmetry_csv' AND dateMillis = :dateMillis")
     suspend fun countCsvSessionsForDay(dateMillis: Long): Int
 
@@ -97,3 +106,7 @@ data class ExerciseMaxWeightResult(
     val maxWeight: Float,
     val dateMillis: Long
 )
+
+
+/** Serie con la fecha de su sesión. */
+data class SetWithDate(val dateMillis: Long, val exerciseName: String, val setNumber: Int, val reps: Int, val weightKg: Float)

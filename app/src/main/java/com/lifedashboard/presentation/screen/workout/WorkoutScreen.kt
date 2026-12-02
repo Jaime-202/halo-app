@@ -75,6 +75,13 @@ data class ActivityUiState(
     val daysTarget: Int = 4,
     val isSyncing: Boolean = false,
     val isLoading: Boolean = true,
+    // Fase 2: ejercicios, músculos, minutos activos y recuperación
+    val exercises: List<com.lifedashboard.domain.training.ExerciseStats> = emptyList(),
+    val weekMuscles: Map<com.lifedashboard.domain.training.Muscle, Float> = emptyMap(),
+    val weekWorkoutMinutes: Int = 0,
+    val weekWalkingMinutes: Int = 0,
+    val weeklyLoads: List<Pair<LocalDate, Float>> = emptyList(),
+    val recovery: com.lifedashboard.domain.training.ActivityLoad.Recovery? = null,
 )
 
 @HiltViewModel
@@ -83,6 +90,7 @@ class WorkoutViewModel @Inject constructor(
     private val scheduler: WorkManagerScheduler,
     private val userPreferences: UserPreferencesRepository,
     private val importer: SymmetryCsvImporter,
+    private val healthDao: com.lifedashboard.data.local.dao.HealthDao,
 ) : ViewModel() {
 
     private val zone = ZoneId.systemDefault()
@@ -132,9 +140,63 @@ class WorkoutViewModel @Inject constructor(
             )
         }
             .flowOn(Dispatchers.IO)
-            .onEach { _state.value = it }
+            .onEach { s -> _state.update { old -> s.copy(
+                exercises = old.exercises, weekMuscles = old.weekMuscles, weekWorkoutMinutes = old.weekWorkoutMinutes,
+                weekWalkingMinutes = old.weekWalkingMinutes, weeklyLoads = old.weeklyLoads, recovery = old.recovery) } }
+            .launchIn(viewModelScope)
+
+        // Ejercicios, músculos de la semana, minutos activos y recuperación
+        combine(
+            workoutDao.observeSetsWithDate(),
+            workoutDao.observeSessionsSince(today.minusDays(35).atStartOfDay(zone).toInstant().toEpochMilli()),
+            healthDao.observeLastNDays(31),
+            userPreferences.userGoals,
+        ) { sets, sessions, health, goals ->
+            val records = sets.map { com.lifedashboard.domain.training.SetRecord(toDate(it.dateMillis), it.exerciseName, it.setNumber, it.reps, it.weightKg) }
+            val weekSets = records.filter { !it.date.isBefore(monday) }
+            val real = sessions.filter { it.type != "REST" }
+            val weekTimed = real.filter { it.sourceFile != "symmetry_csv" && !toDate(it.dateMillis).isBefore(monday) }
+            val healthByDate = health.associateBy { toDate(it.dateMillis) }
+            val walking = (0..6).map { monday.plusDays(it.toLong()) }.filter { !it.isAfter(today) }
+                .sumOf { com.lifedashboard.domain.training.ActivityLoad.walkingMinutes(healthByDate[it]?.steps ?: 0) }
+
+            // Carga por día: sesiones con tiempo (Health Connect); si ese día solo hay CSV, 3 min por serie
+            val setsByDay = records.groupBy { it.date }
+            val loadByDay = (0..34).associate { i ->
+                val d = today.minusDays(i.toLong())
+                val timed = real.filter { it.sourceFile != "symmetry_csv" && toDate(it.dateMillis) == d }
+                d to if (timed.isNotEmpty()) timed.sumOf { com.lifedashboard.domain.training.ActivityLoad.sessionLoad(it.durationMinutes, it.avgHeartRate, goals.ageYears).toDouble() }.toFloat()
+                     else com.lifedashboard.domain.training.ActivityLoad.sessionLoad((setsByDay[d]?.size ?: 0) * 3, 0, goals.ageYears)
+            }
+            val weeks = (4 downTo 0).map { w ->
+                val end = today.minusDays(7L * w)
+                end.minusDays(6) to (0..6).sumOf { (loadByDay[end.minusDays(it.toLong())] ?: 0f).toDouble() }.toFloat()
+            }
+            val sorted = health.sortedBy { it.dateMillis }
+            val recovery = com.lifedashboard.domain.training.ActivityLoad.recovery(
+                weeks.map { it.second },
+                sorted.map { it.restingHeartRate }, sorted.map { it.hrvMs },
+                com.lifedashboard.domain.progress.SleepStats.debtHours(sorted.takeLast(7).map { it.sleepHours }, goals.sleepTargetHours),
+            )
+            Extra(
+                com.lifedashboard.domain.training.Strength.stats(records),
+                com.lifedashboard.domain.training.Muscles.weeklySets(weekSets),
+                weekTimed.sumOf { it.durationMinutes }, walking, weeks, recovery,
+            )
+        }
+            .flowOn(Dispatchers.IO)
+            .onEach { e -> _state.update { it.copy(exercises = e.exercises, weekMuscles = e.muscles, weekWorkoutMinutes = e.workoutMinutes,
+                weekWalkingMinutes = e.walkingMinutes, weeklyLoads = e.weeks, recovery = e.recovery) } }
             .launchIn(viewModelScope)
     }
+
+    private data class Extra(
+        val exercises: List<com.lifedashboard.domain.training.ExerciseStats>,
+        val muscles: Map<com.lifedashboard.domain.training.Muscle, Float>,
+        val workoutMinutes: Int, val walkingMinutes: Int,
+        val weeks: List<Pair<LocalDate, Float>>,
+        val recovery: com.lifedashboard.domain.training.ActivityLoad.Recovery,
+    )
 
     private fun toDate(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
 
@@ -208,17 +270,22 @@ fun WorkoutScreen(
             }
         }
 
-        WeekCard(state)
-        FrequencyCard(state)
-
-        Text("SESIONES", color = TextMute, style = mono11)
-        if (state.days.isEmpty() && !state.isLoading) {
-            EmptyCard()
-        } else {
-            state.days.take(20).forEach { DayCard(it) }
+        var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ActivityTab.SEMANA) }
+        val importCsv = { csvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*")) }
+        ActivityTabs(tab) { tab = it }
+        when (tab) {
+            ActivityTab.SEMANA -> {
+                WeekCard(state)
+                ActiveMinutesCard(state)
+                MusclesCard(state, onImport = importCsv)
+                FrequencyCard(state)
+                Text("SESIONES", color = TextMute, style = mono11)
+                if (state.days.isEmpty() && !state.isLoading) EmptyCard() else state.days.take(20).forEach { DayCard(it) }
+                ImportCard(onImport = importCsv)
+            }
+            ActivityTab.EJERCICIOS -> ExercisesTab(state, onImport = importCsv)
+            ActivityTab.RECUPERACION -> RecoveryTab(state)
         }
-
-        ImportCard(onImport = { csvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*")) })
     }
     }
 }
@@ -264,7 +331,7 @@ private fun WeekCard(state: ActivityUiState) {
         }
         val rest = (0..6).count { i -> val d = monday.plusDays(i.toLong()); d.isBefore(today) && d !in state.weekTrainedDates }
         Text(
-            if (rest > 0) "$rest días de descanso: también son parte del plan." else "Sin días de descanso todavía esta semana.",
+            if (rest > 0) "$rest ${if (rest == 1) "día" else "días"} de descanso: también son parte del plan." else "Sin días de descanso todavía esta semana.",
             color = TextMute,
             style = MaterialTheme.typography.bodySmall,
         )

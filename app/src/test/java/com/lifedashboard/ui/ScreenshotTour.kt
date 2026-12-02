@@ -78,6 +78,22 @@ class ScreenshotTour {
             if (d % 4 == 0L) db.execSQL("INSERT INTO weight_entries (dateMillis, weightKg, note) VALUES (${day(d) + 3600000}, ${78.0 + d * 0.03}, NULL)")
             if (d % 2 == 0L) db.execSQL("INSERT INTO workout_sessions (dateMillis, type, durationMinutes, notes, sourceFile, muscleGroupAllocation) VALUES (${day(d)}, 'STRENGTH', 55, 'Pierna', 'health_connect', NULL)")
         }
+        // Series importadas de Symmetry: 3 días por semana con progreso
+        val plan = listOf(
+            listOf("Press de pecho" to 60f, "Remo en polea" to 55f, "Elevaciones laterales" to 10f, "Extensión de tríceps" to 25f),
+            listOf("Sentadilla en péndulo" to 80f, "Peso muerto rumano" to 70f, "Curl femoral" to 40f, "Gemelo de pie" to 60f),
+            listOf("Press de hombros" to 35f, "Jalón al pecho" to 55f, "Curl de bíceps" to 14f, "Abdominales en máquina" to 40f),
+        )
+        for (w in 0 until 8) for ((i, dayAgo) in listOf(1L, 3L, 5L).withIndex()) {
+            val d = (7 - w) * 7L + dayAgo - 6
+            if (d < 0) continue
+            db.execSQL("INSERT INTO workout_sessions (dateMillis, type, durationMinutes, notes, sourceFile, muscleGroupAllocation) VALUES (${day(d)}, 'STRENGTH', 0, NULL, 'symmetry_csv', NULL)")
+            val sid = db.rawQuery("SELECT last_insert_rowid()", null).use { c -> c.moveToFirst(); c.getLong(0) }
+            plan[i].forEach { (ex, base) ->
+                val kg = base + w * 2.5f
+                for (set in 1..3) db.execSQL("INSERT INTO exercise_sets (sessionId, exerciseName, setNumber, reps, weightKg, volumeKg, rpe) VALUES ($sid, '$ex', $set, ${10 - set}, $kg, ${kg * (10 - set)}, NULL)")
+            }
+        }
         db.execSQL("INSERT INTO reminders (title, type, daysOfWeek, timeOfDay, iconEmoji, isEnabled, createdAt) VALUES ('Creatina 5 g', 'DIARIO', '', '09:00', '💊', 1, ${day(130)})")
         db.execSQL("INSERT INTO reminders (title, type, daysOfWeek, timeOfDay, iconEmoji, isEnabled, createdAt) VALUES ('Pesarme', 'SEMANAL', '1,4', '08:00', '⚖️', 1, ${day(130)})")
         db.version = 8
@@ -179,6 +195,13 @@ class ScreenshotTour {
             repeat(3) { compose.onRoot().performTouchInput { swipeDown(startY = top + 300f, endY = bottom * 0.95f, durationMillis = 250) } }
             compose.onAllNodes(hasText("Halo")).onFirst().performClick()
             compose.onNodeWithContentDescription("Actividad").performClick(); shot("06-actividad")
+            compose.onRoot().performTouchInput { swipeUp(startY = bottom * 0.85f, endY = top + 10f, durationMillis = 400) }
+            shot("06b-actividad-musculos")
+            repeat(3) { compose.onRoot().performTouchInput { swipeDown(startY = top + 300f, endY = bottom * 0.95f, durationMillis = 250) } }
+            compose.onNodeWithText("Ejercicios").performClick(); waitFor("EJERCICIOS"); shot("06c-ejercicios")
+            compose.onAllNodes(hasText("Press de pecho")).onFirst().performClick(); waitFor("1RM ESTIMADO POR SESIÓN"); shot("06d-ejercicio-detalle")
+            compose.onNodeWithContentDescription("Volver").performClick()
+            compose.onNodeWithText("Recuperación").performClick(); waitFor("CÓMO ESTÁS"); shot("06e-recuperacion")
             compose.onNodeWithContentDescription("Hoy").performClick()
             waitFor("BALANCE HOY")
             compose.onAllNodes(hasText("PASOS")).onFirst().performClick()
